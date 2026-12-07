@@ -160,6 +160,7 @@ class PropertyController extends Controller
                 'status' => 'Vacated',
                 'property_id' => null,
             ]);
+            $property->tenants()->update(['property_id' => null]);
 
             foreach ($property->images as $img) {
                 $this->deleteStoredFileIfLocal($img->image_path);
@@ -175,16 +176,17 @@ class PropertyController extends Controller
 
     private function handlePropertyImages(PropertyRequest $request, Property $property, bool $isCreate): void
     {
-        $hasExisting = $property->images()->exists();
         $nextOrder = (int) ($property->images()->max('sort_order') ?? -1) + 1;
 
         if ($request->hasFile('images')) {
+            $property->images()->update(['is_primary' => false]);
+
             foreach ($request->file('images') as $idx => $file) {
                 $path = $file->store('properties', 'public');
                 PropertyImage::create([
                     'property_id' => $property->id,
                     'image_path' => $path,
-                    'is_primary' => ! $hasExisting && $idx === 0,
+                    'is_primary' => $idx === 0,
                     'sort_order' => $nextOrder++,
                 ]);
             }
@@ -193,18 +195,25 @@ class PropertyController extends Controller
         }
 
         $preset = $request->input('preset_image');
-        if ($preset && ($isCreate || ! $hasExisting)) {
-            PropertyImage::create([
-                'property_id' => $property->id,
-                'image_path' => $preset,
-                'is_primary' => true,
-                'sort_order' => $nextOrder,
-            ]);
+        if ($preset) {
+            $property->images()->update(['is_primary' => false]);
+
+            $existingPreset = $property->images()->where('image_path', $preset)->first();
+            if ($existingPreset) {
+                $existingPreset->update(['is_primary' => true]);
+            } else {
+                PropertyImage::create([
+                    'property_id' => $property->id,
+                    'image_path' => $preset,
+                    'is_primary' => true,
+                    'sort_order' => $nextOrder,
+                ]);
+            }
 
             return;
         }
 
-        if (! $hasExisting && ! $property->images()->exists()) {
+        if (! $property->images()->exists()) {
             PropertyImage::create([
                 'property_id' => $property->id,
                 'image_path' => PropertyRequest::PRESET_IMAGES[0]['path'],

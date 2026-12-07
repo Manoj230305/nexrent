@@ -233,6 +233,29 @@ class RentNestIntegrationTest extends TestCase
 
         $created = Property::where('name', 'Test Sunset Villa')->firstOrFail();
         $this->assertCount(1, $created->images);
+        $firstImagePath = $created->images->first()->image_path;
+
+        // Uploading a new photo on Edit makes it the primary image and serves via storage fallback route
+        $this->actingAs($this->owner())
+            ->put("/admin/properties/{$created->id}", [
+                'name' => 'Test Sunset Villa',
+                'type' => 'Villa',
+                'location' => 'Adyar, Chennai',
+                'address' => 'No. 55, Sunset Avenue, Adyar, Chennai 600020',
+                'bedrooms' => 3,
+                'bathrooms' => 3,
+                'monthly_rent' => 28000,
+                'security_deposit' => 56000,
+                'status' => 'Available',
+                'description' => 'Spacious test villa with private lawn and covered parking.',
+                'images' => [UploadedFile::fake()->image('updated-villa.jpg')],
+            ])->assertRedirect('/admin/properties');
+
+        $created->refresh()->load('primaryImage', 'images');
+        $this->assertCount(2, $created->images);
+        $this->assertNotEquals($firstImagePath, $created->primaryImage->image_path);
+
+        $this->get('/storage/' . $created->primaryImage->image_path)->assertOk();
 
         // Shops do not require bedrooms and store bedrooms = 0
         $this->actingAs($this->owner())

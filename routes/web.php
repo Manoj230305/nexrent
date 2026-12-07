@@ -14,6 +14,7 @@ use App\Http\Controllers\User\HomeController;
 use App\Http\Controllers\User\PropertyController as UserPropertyController;
 use App\Http\Controllers\User\SitemapController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 /*
 |--------------------------------------------------------------------------
@@ -22,6 +23,16 @@ use Illuminate\Support\Facades\Route;
 */
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('/storage/properties/{filename}', function (string $filename) {
+    $diskPath = 'properties/' . $filename;
+    if (str_contains($filename, '..') || ! Storage::disk('public')->exists($diskPath)) {
+        abort(404);
+    }
+
+    return response()->file(Storage::disk('public')->path($diskPath), [
+        'Cache-Control' => 'public, max-age=31536000',
+    ]);
+})->where('filename', '[A-Za-z0-9._-]+')->name('storage.property-image');
 Route::get('/properties', [UserPropertyController::class, 'index'])->name('properties.index');
 Route::get('/properties/{property}/{slug?}', [UserPropertyController::class, 'show'])
     ->whereNumber('property')

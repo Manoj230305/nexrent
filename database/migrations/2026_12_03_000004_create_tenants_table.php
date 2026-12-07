@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::create('tenants', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('property_id')->nullable()->constrained('properties')->nullOnDelete();
+            $table->foreignId('property_id')->nullable()->constrained('properties')->restrictOnDelete();
             $table->foreignId('booking_request_id')->nullable()->constrained('booking_requests')->nullOnDelete();
             $table->string('name');
             $table->string('email');

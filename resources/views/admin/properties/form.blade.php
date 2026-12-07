@@ -189,7 +189,7 @@
         </div>
         <div class="card-body">
           @php
-            $activePreset = old('preset_image', $presetImages[0]['path']);
+            $activePreset = old('preset_image', $isEdit ? '' : $presetImages[0]['path']);
           @endphp
           <input type="hidden" name="preset_image" id="presetImageInput" value="{{ $activePreset }}" />
 
@@ -298,6 +298,7 @@
       fileInput.addEventListener('change', function (e) {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
+        if (presetInput) presetInput.value = '';
         presetButtons.forEach(b => b.classList.remove('selected'));
         const reader = new FileReader();
         reader.onload = function (ev) {
