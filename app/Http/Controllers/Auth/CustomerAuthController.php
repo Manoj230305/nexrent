@@ -24,7 +24,7 @@ class CustomerAuthController extends Controller
             return redirect()->route('properties.index');
         }
 
-        $pendingProperty = $propertyId ? Property::with('primaryImage')->find($propertyId) : null;
+        $pendingProperty = $propertyId ? Property::publiclyVisible()->with('primaryImage')->find($propertyId) : null;
 
         return view('user.auth.login', [
             'pendingProperty' => $pendingProperty,
@@ -45,6 +45,7 @@ class CustomerAuthController extends Controller
             'email' => strtolower(trim($credentials['email'])),
             'password' => $credentials['password'],
             'role' => 'customer',
+            'is_active' => true,
         ])) {
             return back()
                 ->withErrors(['email' => 'Invalid email or password.'])
@@ -78,7 +79,7 @@ class CustomerAuthController extends Controller
             return redirect()->route('properties.index');
         }
 
-        $pendingProperty = $propertyId ? Property::with('primaryImage')->find($propertyId) : null;
+        $pendingProperty = $propertyId ? Property::publiclyVisible()->with('primaryImage')->find($propertyId) : null;
 
         return view('user.auth.register', [
             'pendingProperty' => $pendingProperty,
@@ -104,6 +105,7 @@ class CustomerAuthController extends Controller
             'email' => strtolower(trim($validated['email'])),
             'mobile' => preg_replace('/\s+/', '', $validated['mobile']),
             'role' => 'customer',
+            'is_active' => true,
             'password' => $validated['password'],
         ]);
 
@@ -136,7 +138,7 @@ class CustomerAuthController extends Controller
     {
         $fromRequest = $request->input('property_id', $request->query('propertyId'));
 
-        if ($fromRequest && Property::whereKey($fromRequest)->exists()) {
+        if ($fromRequest && Property::publiclyVisible()->whereKey($fromRequest)->exists()) {
             $id = (int) $fromRequest;
             $request->session()->put('pending_property_id', $id);
 
@@ -144,7 +146,7 @@ class CustomerAuthController extends Controller
         }
 
         $fromSession = $request->session()->get('pending_property_id');
-        if ($fromSession && Property::whereKey($fromSession)->exists()) {
+        if ($fromSession && Property::publiclyVisible()->whereKey($fromSession)->exists()) {
             return (int) $fromSession;
         }
 

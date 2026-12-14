@@ -87,6 +87,12 @@
 
           <form method="POST" action="{{ route('admin.login.submit') }}" id="loginForm" class="login-form" novalidate>
             @csrf
+            @if(session('error'))
+              <div class="form-error" style="margin-bottom:12px;">{{ session('error') }}</div>
+            @endif
+            @if(session('success'))
+              <div style="margin-bottom:12px;padding:10px 12px;border-radius:8px;background:var(--status-paid-bg);color:var(--status-paid-text);font-size:0.86rem;">{{ session('success') }}</div>
+            @endif
             <div class="form-group">
               <label for="loginEmail" class="form-label">Email Address <span class="required-star">*</span></label>
               <div class="login-input-wrap">

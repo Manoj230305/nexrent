@@ -184,10 +184,99 @@
     });
   }
 
+  function initLivePropertySearch() {
+    const form = document.getElementById('filter-form');
+    const searchInput = document.getElementById('filter-search');
+    if (!form || !searchInput) return;
+
+    let timer = null;
+    let controller = null;
+
+    async function runSearch() {
+      const params = new URLSearchParams();
+      new FormData(form).forEach(function (val, key) {
+        const s = String(val ?? '').trim();
+        if (s !== '') params.set(key, s);
+      });
+      const availToggle = document.getElementById('filter-available-only');
+      if (availToggle && availToggle.checked) {
+        params.set('available_only', '1');
+      }
+      const sortEl = document.getElementById('sort-select');
+      if (sortEl && sortEl.value) {
+        params.set('sort', sortEl.value);
+      }
+
+      const baseUrl = form.getAttribute('action') || window.location.pathname;
+      const qs = params.toString();
+      const targetUrl = qs ? baseUrl + '?' + qs : baseUrl;
+
+      if (controller) controller.abort();
+      controller = new AbortController();
+
+      try {
+        const res = await fetch(targetUrl, {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          signal: controller.signal
+        });
+        if (!res.ok) return;
+
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+
+        const curCount = document.getElementById('results-count');
+        const nxtCount = doc.getElementById('results-count');
+        if (curCount && nxtCount) curCount.innerHTML = nxtCount.innerHTML;
+
+        const curGrid = document.getElementById('properties-grid');
+        const curEmpty = document.getElementById('properties-empty-state');
+        const currentContainer = (curGrid || curEmpty)?.parentElement;
+        const nxtGrid = doc.getElementById('properties-grid');
+        const nxtEmpty = doc.getElementById('properties-empty-state');
+        const nxtPagination = doc.querySelector('.pagination-bar');
+
+        if (currentContainer) {
+          const isListView = curGrid ? curGrid.classList.contains('is-list-view') : false;
+          if (curGrid) curGrid.remove();
+          if (curEmpty) curEmpty.remove();
+          currentContainer.querySelectorAll('.pagination-bar').forEach(function (el) { el.remove(); });
+
+          if (nxtGrid) {
+            const importedGrid = document.importNode(nxtGrid, true);
+            if (isListView) importedGrid.classList.add('is-list-view');
+            currentContainer.appendChild(importedGrid);
+          } else if (nxtEmpty) {
+            currentContainer.appendChild(document.importNode(nxtEmpty, true));
+          }
+          if (nxtPagination) {
+            currentContainer.appendChild(document.importNode(nxtPagination, true));
+          }
+        }
+
+        window.history.replaceState({}, '', targetUrl);
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          // Ignore transient abort
+        }
+      }
+    }
+
+    searchInput.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(runSearch, 260);
+    });
+
+    searchInput.addEventListener('search', function () {
+      clearTimeout(timer);
+      runSearch();
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     initMobileNav();
     initPasswordToggles();
     initCustomSelects();
+    initLivePropertySearch();
     initAutoDismissToasts();
   });
 

@@ -9,6 +9,14 @@ use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\Admin\TenantController as AdminTenantController;
 use App\Http\Controllers\Auth\AdminAuthController;
 use App\Http\Controllers\Auth\CustomerAuthController;
+use App\Http\Controllers\Auth\SuperAdminAuthController;
+use App\Http\Controllers\SuperAdmin\BookingController as SuperAdminBookingController;
+use App\Http\Controllers\SuperAdmin\CustomerController as SuperAdminCustomerController;
+use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardController;
+use App\Http\Controllers\SuperAdmin\OwnerController as SuperAdminOwnerController;
+use App\Http\Controllers\SuperAdmin\PropertyController as SuperAdminPropertyController;
+use App\Http\Controllers\SuperAdmin\ReportController as SuperAdminReportController;
+use App\Http\Controllers\SuperAdmin\SettingsController as SuperAdminSettingsController;
 use App\Http\Controllers\User\BookingController as UserBookingController;
 use App\Http\Controllers\User\HomeController;
 use App\Http\Controllers\User\PropertyController as UserPropertyController;
@@ -18,7 +26,7 @@ use Illuminate\Support\Facades\Storage;
 
 /*
 |--------------------------------------------------------------------------
-| User Portal Routes
+| Level 3: Common User Portal Routes
 |--------------------------------------------------------------------------
 */
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -54,7 +62,7 @@ Route::middleware(['auth', 'role:customer'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Admin Portal Routes (Single Owner Only)
+| Level 2: Owner Admin Portal Routes (Multi-Owner, Strictly Isolated)
 |--------------------------------------------------------------------------
 */
 Route::prefix('admin')->name('admin.')->group(function () {
@@ -62,12 +70,20 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AdminAuthController::class, 'login'])->middleware('throttle:login')->name('login.submit');
+    Route::get('/register', [AdminAuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AdminAuthController::class, 'register'])->middleware('throttle:register')->name('register.submit');
 
     Route::middleware(['auth', 'role:owner'])->group(function () {
+        Route::get('/account-status', [AdminAuthController::class, 'accountStatus'])->name('account-status');
         Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
+    });
+
+    Route::middleware(['auth', 'role:owner', 'owner.approved'])->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
 
         Route::resource('properties', AdminPropertyController::class)->except(['show']);
+        Route::patch('/properties/{property}/archive', [AdminPropertyController::class, 'archive'])->name('properties.archive');
+        Route::patch('/properties/{property}/restore', [AdminPropertyController::class, 'restore'])->name('properties.restore');
 
         Route::get('/bookings', [AdminBookingRequestController::class, 'index'])->name('bookings.index');
         Route::patch('/bookings/{bookingRequest}/approve', [AdminBookingRequestController::class, 'approve'])->name('bookings.approve');
@@ -87,5 +103,51 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/settings', [AdminSettingsController::class, 'index'])->name('settings.index');
         Route::put('/settings/profile', [AdminSettingsController::class, 'updateProfile'])->name('settings.profile');
         Route::put('/settings/password', [AdminSettingsController::class, 'updatePassword'])->name('settings.password');
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Level 1: Super Admin Portal Routes (NexGenDev Platform Governance)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('super-admin')->name('super-admin.')->group(function () {
+    Route::get('/', fn () => redirect()->route('super-admin.dashboard'));
+
+    Route::get('/login', [SuperAdminAuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [SuperAdminAuthController::class, 'login'])->middleware('throttle:login')->name('login.submit');
+
+    Route::middleware(['auth', 'role:super_admin'])->group(function () {
+        Route::post('/logout', [SuperAdminAuthController::class, 'logout'])->name('logout');
+        Route::get('/dashboard', [SuperAdminDashboardController::class, 'index'])->name('dashboard');
+
+        Route::get('/owners', [SuperAdminOwnerController::class, 'index'])->name('owners.index');
+        Route::get('/owners/create', [SuperAdminOwnerController::class, 'create'])->name('owners.create');
+        Route::post('/owners', [SuperAdminOwnerController::class, 'store'])->name('owners.store');
+        Route::get('/owners/{owner}', [SuperAdminOwnerController::class, 'show'])->whereNumber('owner')->name('owners.show');
+        Route::get('/owners/{owner}/edit', [SuperAdminOwnerController::class, 'edit'])->whereNumber('owner')->name('owners.edit');
+        Route::put('/owners/{owner}', [SuperAdminOwnerController::class, 'update'])->whereNumber('owner')->name('owners.update');
+        Route::patch('/owners/{owner}/approve', [SuperAdminOwnerController::class, 'approve'])->whereNumber('owner')->name('owners.approve');
+        Route::patch('/owners/{owner}/reject', [SuperAdminOwnerController::class, 'reject'])->whereNumber('owner')->name('owners.reject');
+        Route::patch('/owners/{owner}/toggle-status', [SuperAdminOwnerController::class, 'toggleStatus'])->whereNumber('owner')->name('owners.toggle-status');
+
+        Route::get('/properties', [SuperAdminPropertyController::class, 'index'])->name('properties.index');
+        Route::get('/properties/{property}', [SuperAdminPropertyController::class, 'show'])->whereNumber('property')->name('properties.show');
+        Route::patch('/properties/{property}/approve', [SuperAdminPropertyController::class, 'approve'])->whereNumber('property')->name('properties.approve');
+        Route::patch('/properties/{property}/reject', [SuperAdminPropertyController::class, 'reject'])->whereNumber('property')->name('properties.reject');
+        Route::patch('/properties/{property}/toggle-active', [SuperAdminPropertyController::class, 'toggleActive'])->whereNumber('property')->name('properties.toggle-active');
+
+        Route::get('/bookings', [SuperAdminBookingController::class, 'index'])->name('bookings.index');
+
+        Route::get('/customers', [SuperAdminCustomerController::class, 'index'])->name('customers.index');
+        Route::get('/customers/{customer}', [SuperAdminCustomerController::class, 'show'])->whereNumber('customer')->name('customers.show');
+        Route::patch('/customers/{customer}/toggle-status', [SuperAdminCustomerController::class, 'toggleStatus'])->whereNumber('customer')->name('customers.toggle-status');
+
+        Route::get('/reports', [SuperAdminReportController::class, 'index'])->name('reports.index');
+
+        Route::get('/settings', [SuperAdminSettingsController::class, 'index'])->name('settings.index');
+        Route::put('/settings/platform', [SuperAdminSettingsController::class, 'updatePlatform'])->name('settings.platform');
+        Route::put('/settings/profile', [SuperAdminSettingsController::class, 'updateProfile'])->name('settings.profile');
+        Route::put('/settings/password', [SuperAdminSettingsController::class, 'updatePassword'])->name('settings.password');
     });
 });

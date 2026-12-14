@@ -176,6 +176,20 @@
                 </span>
               </label>
             </div>
+
+            @if(\App\Models\PlatformSetting::requireListingApproval())
+              <div class="form-group full-width">
+                <div class="demo-notice" style="margin:0;padding:10px 14px;font-size:0.83rem;">
+                  @if($property && $property->listing_status === 'approved')
+                    <span><strong>Approved Listing:</strong> This property is approved by Super Admin and visible when Available.</span>
+                  @elseif($property && $property->listing_status === 'rejected')
+                    <span><strong>Rejected by Super Admin:</strong> {{ $property->listing_rejection_reason ?: 'Update details and save to resubmit for approval.' }}</span>
+                  @else
+                    <span><strong>Super Admin Approval Required:</strong> New listings remain pending until approved by Super Admin before appearing on the User Portal.</span>
+                  @endif
+                </div>
+              </div>
+            @endif
           </div>
         </div>
       </section>

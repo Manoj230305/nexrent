@@ -3,10 +3,13 @@
 namespace App\Providers;
 
 use App\Models\BookingRequest;
+use App\Models\OwnerProfile;
+use App\Models\PlatformSetting;
+use App\Models\Property;
 use App\Models\RentRecord;
-use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
@@ -39,11 +42,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer(['layouts.user', 'user.*'], function ($view) {
-            $owner = Schema::hasTable('users')
-                ? User::where('role', 'owner')->first()
-                : null;
+            $platformName = PlatformSetting::getValue('platform_name', 'NexRent');
+            $supportEmail = PlatformSetting::getValue('support_email', config('app.contact.email', 'chiwakumar1972@gmail.com'));
+            $rawMobile = trim((string) (PlatformSetting::getValue('support_phone') ?: config('app.contact.mobile') ?: '9842392135'));
 
-            $rawMobile = trim((string) (config('app.contact.mobile') ?: ($owner?->mobile ?? '9842392135')));
             if ($rawMobile !== '' && ! str_starts_with($rawMobile, '+')) {
                 $digits = preg_replace('/\D+/', '', $rawMobile);
                 if (strlen($digits) === 12 && str_starts_with($digits, '91')) {
@@ -56,30 +58,42 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $ownerInfo = [
-                'name' => config('app.contact.name') ?: ($owner?->name ?? 'NexRent Property Management'),
-                'email' => config('app.contact.email') ?: 'chiwakumar1972@gmail.com',
+                'name' => config('app.contact.name') ?: ($platformName . ' Support'),
+                'email' => $supportEmail,
                 'mobile' => $rawMobile,
             ];
 
             $view->with('ownerInfo', $ownerInfo);
+            $view->with('platformName', $platformName);
         });
 
         View::composer(['layouts.admin', 'admin.*'], function ($view) {
+            if (! Auth::check() || ! Auth::user()->isOwner()) {
+                return;
+            }
+
             if (! Schema::hasTable('rent_records') || ! Schema::hasTable('booking_requests')) {
                 return;
             }
 
+            $ownerId = Auth::user()->ownerAccountId();
             $currentCycle = now()->format('Y-m');
-            $unpaidRentCount = RentRecord::whereIn('status', ['Pending', 'Partial', 'Overdue'])->count();
-            $pendingBookingsCount = BookingRequest::where('status', 'Pending')->count();
+            $unpaidRentCount = RentRecord::forOwner($ownerId)
+                ->whereIn('status', ['Pending', 'Partial', 'Overdue'])
+                ->count();
+            $pendingBookingsCount = BookingRequest::forOwner($ownerId)
+                ->where('status', 'Pending')
+                ->count();
 
-            $overdueRecords = RentRecord::with(['tenant', 'property'])
+            $overdueRecords = RentRecord::forOwner($ownerId)
+                ->with(['tenant', 'property'])
                 ->where('status', 'Overdue')
                 ->latest('due_date')
                 ->take(3)
                 ->get();
 
-            $pendingBookings = BookingRequest::with('property')
+            $pendingBookings = BookingRequest::forOwner($ownerId)
+                ->with('property')
                 ->where('status', 'Pending')
                 ->latest()
                 ->take(3)
@@ -91,6 +105,24 @@ class AppServiceProvider extends ServiceProvider
                 'pendingBookingsCount' => $pendingBookingsCount,
                 'overdueRecords' => $overdueRecords,
                 'pendingBookings' => $pendingBookings,
+            ]);
+        });
+
+        View::composer(['layouts.super-admin', 'super-admin.*'], function ($view) {
+            if (! Auth::check() || ! Auth::user()->isSuperAdmin()) {
+                return;
+            }
+
+            $pendingOwnersCount = Schema::hasTable('owner_profiles')
+                ? OwnerProfile::where('approval_status', 'pending')->count()
+                : 0;
+            $pendingListingsCount = Schema::hasTable('properties')
+                ? Property::notArchived()->where('listing_status', 'pending')->count()
+                : 0;
+
+            $view->with('superAdminShell', [
+                'pendingOwnersCount' => $pendingOwnersCount,
+                'pendingListingsCount' => $pendingListingsCount,
             ]);
         });
     }

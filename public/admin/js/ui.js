@@ -317,8 +317,101 @@
     }
   });
 
+  function bindLiveToolbarSearch() {
+    document.querySelectorAll('form.toolbar').forEach((form) => {
+      const searchInput = form.querySelector('input[type="search"], input[name="q"]');
+      const card = form.closest('.card');
+      if (!searchInput || !card) return;
+
+      let debounceTimer = null;
+      let activeController = null;
+
+      async function runLiveFilter() {
+        const params = new URLSearchParams();
+        new FormData(form).forEach((val, key) => {
+          const strVal = String(val ?? '').trim();
+          if (strVal !== '') {
+            params.set(key, strVal);
+          }
+        });
+
+        const baseUrl = form.getAttribute('action') || window.location.pathname;
+        const queryString = params.toString();
+        const targetUrl = queryString ? `${baseUrl}?${queryString}` : baseUrl;
+
+        if (activeController) {
+          activeController.abort();
+        }
+        activeController = new AbortController();
+
+        try {
+          card.style.opacity = '0.72';
+          const res = await fetch(targetUrl, {
+            method: 'GET',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            signal: activeController.signal
+          });
+          if (!res.ok) return;
+
+          const html = await res.text();
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const fetchedForm = doc.querySelector('form.toolbar');
+          const fetchedCard = fetchedForm ? fetchedForm.closest('.card') : null;
+          if (!fetchedCard) return;
+
+          // Remove everything inside card after the toolbar form, then append fetched results
+          while (form.nextElementSibling) {
+            form.nextElementSibling.remove();
+          }
+          let sibling = fetchedForm.nextElementSibling;
+          while (sibling) {
+            const next = sibling.nextElementSibling;
+            card.appendChild(document.importNode(sibling, true));
+            sibling = next;
+          }
+
+          // Update optional count labels in page header
+          ['propertiesCountLabel', 'tenantsCountLabel', 'rentCountLabel'].forEach((id) => {
+            const cur = document.getElementById(id);
+            const nxt = doc.getElementById(id);
+            if (cur && nxt) cur.textContent = nxt.textContent;
+          });
+
+          // Sync Clear/Reset link visibility inside filter-group
+          const curFilterGroup = form.querySelector('.filter-group');
+          const nxtFilterGroup = fetchedForm.querySelector('.filter-group');
+          if (curFilterGroup && nxtFilterGroup) {
+            curFilterGroup.querySelectorAll('a.btn').forEach((a) => a.remove());
+            nxtFilterGroup.querySelectorAll('a.btn').forEach((a) => {
+              curFilterGroup.appendChild(document.importNode(a, true));
+            });
+          }
+
+          window.history.replaceState({}, '', targetUrl);
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            // Fallback silently on transient network interruption
+          }
+        } finally {
+          card.style.opacity = '';
+        }
+      }
+
+      searchInput.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(runLiveFilter, 260);
+      });
+
+      searchInput.addEventListener('search', () => {
+        clearTimeout(debounceTimer);
+        runLiveFilter();
+      });
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     bindShellEvents();
+    bindLiveToolbarSearch();
     setTimeout(enhanceAllSelects, 0);
 
     document.querySelectorAll('#toastContainer .toast').forEach((t) => {

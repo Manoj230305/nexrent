@@ -81,7 +81,9 @@
               <button type="submit" class="btn btn-outline btn-sm">Logout</button>
             </form>
           @elseif(auth()->user()->isOwner())
-            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline btn-sm">Admin Portal</a>
+            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline btn-sm">Owner Portal</a>
+          @elseif(auth()->user()->isSuperAdmin())
+            <a href="{{ route('super-admin.dashboard') }}" class="btn btn-outline btn-sm">Super Admin</a>
           @endif
         @else
           <a href="{{ route('login') }}" class="btn btn-primary btn-sm">Login</a>
@@ -124,7 +126,7 @@
             </span>
             <span class="brand-name">Nex<span>Rent</span></span>
           </a>
-          <p>Direct owner-managed residential rental homes across Madurai. Clean agreements, zero brokerage, and responsive maintenance.</p>
+          <p>Direct owner-managed residential &amp; commercial rentals across cities. Clean agreements, zero brokerage, and verified owners.</p>
         </div>
 
         <div>
@@ -132,8 +134,8 @@
           <ul class="footer-links">
             <li><a href="{{ route('home') }}">Home</a></li>
             <li><a href="{{ route('properties.index') }}">Browse Properties</a></li>
-            <li><a href="{{ route('home') }}#about">About Us</a></li>
-            <li><a href="{{ route('home') }}#contact">Contact Us</a></li>
+            <li><a href="{{ route('admin.register') }}">List Your Property</a></li>
+            <li><a href="{{ route('admin.login') }}">Owner Login</a></li>
           </ul>
         </div>
 

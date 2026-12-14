@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,7 +10,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class RentRecord extends Model
 {
     protected $fillable = [
+        'owner_id',
         'tenant_id',
+        'tenancy_id',
         'property_id',
         'billing_cycle',
         'due_date',
@@ -25,9 +28,19 @@ class RentRecord extends Model
         ];
     }
 
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    public function tenancy(): BelongsTo
+    {
+        return $this->belongsTo(Tenancy::class);
     }
 
     public function property(): BelongsTo
@@ -38,6 +51,11 @@ class RentRecord extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(RentPayment::class)->orderByDesc('payment_date')->orderByDesc('id');
+    }
+
+    public function scopeForOwner(Builder $query, int $ownerId): Builder
+    {
+        return $query->where('owner_id', $ownerId);
     }
 
     public function getAmountPaidAttribute(): float

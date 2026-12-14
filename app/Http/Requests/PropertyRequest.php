@@ -43,7 +43,7 @@ class PropertyRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->isOwner() ?? false;
+        return $this->user()?->isApprovedActiveOwner() ?? false;
     }
 
     protected function prepareForValidation(): void
@@ -57,6 +57,11 @@ class PropertyRequest extends FormRequest
     {
         $presetPaths = array_column(self::PRESET_IMAGES, 'path');
         $isShop = $this->input('type') === 'Shops';
+        $property = $this->route('property');
+
+        $deleteImageRule = $property
+            ? Rule::exists('property_images', 'id')->where('property_id', $property->id)
+            : 'exists:property_images,id';
 
         return [
             'name' => ['required', 'string', 'min:3', 'max:255'],
@@ -78,7 +83,7 @@ class PropertyRequest extends FormRequest
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif', 'max:4096'],
             'preset_image' => ['nullable', 'string', Rule::in($presetPaths)],
             'delete_images' => ['nullable', 'array'],
-            'delete_images.*' => ['integer', 'exists:property_images,id'],
+            'delete_images.*' => ['integer', $deleteImageRule],
         ];
     }
 }

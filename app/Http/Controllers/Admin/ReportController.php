@@ -10,13 +10,17 @@ use App\Support\NexRentExcelExporter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class ReportController extends Controller
 {
     public function index(Request $request): View
     {
-        $availableCycles = RentRecord::select('billing_cycle')
+        $ownerId = Auth::user()->ownerAccountId();
+
+        $availableCycles = RentRecord::forOwner($ownerId)
+            ->select('billing_cycle')
             ->distinct()
             ->orderByDesc('billing_cycle')
             ->pluck('billing_cycle')
@@ -25,7 +29,7 @@ class ReportController extends Controller
         $defaultPeriod = $availableCycles[0] ?? now()->format('Y-m');
         $period = (string) $request->query('period', $defaultPeriod);
 
-        $recordsQuery = RentRecord::with(['tenant', 'property', 'payments']);
+        $recordsQuery = RentRecord::forOwner($ownerId)->with(['tenant', 'property', 'payments']);
         if ($period !== 'ALL') {
             $recordsQuery->where('billing_cycle', $period);
         }
@@ -35,22 +39,19 @@ class ReportController extends Controller
             ? 'All Months'
             : Carbon::createFromFormat('Y-m', $period)->format('F Y');
 
-        // 1. Rent Summary (computed dynamically from rent_records & rent_payments)
         $expected = $records->sum('amount_due');
         $collected = $records->sum(fn ($r) => $r->amount_paid);
         $pending = $records->whereIn('status', ['Pending', 'Partial'])->sum(fn ($r) => $r->balance);
         $overdue = $records->where('status', 'Overdue')->sum(fn ($r) => $r->balance);
         $collectionRate = $expected > 0 ? (int) round(($collected / $expected) * 100) : 0;
 
-        // 2. Property Summary
-        $totalProps = Property::count();
-        $rentedProps = Property::where('status', 'Rented')->count();
-        $availableProps = Property::where('status', 'Available')->count();
+        $totalProps = Property::forOwner($ownerId)->notArchived()->count();
+        $rentedProps = Property::forOwner($ownerId)->notArchived()->where('status', 'Rented')->count();
+        $availableProps = Property::forOwner($ownerId)->notArchived()->where('status', 'Available')->count();
         $occupancyPct = $totalProps > 0 ? (int) round(($rentedProps / $totalProps) * 100) : 0;
-        $fullPotential = (float) Property::sum('monthly_rent');
+        $fullPotential = (float) Property::forOwner($ownerId)->notArchived()->sum('monthly_rent');
 
-        // 3. Tenant Summary
-        $activeTenants = Tenant::where('status', 'Active')->get();
+        $activeTenants = Tenant::forOwner($ownerId)->where('status', 'Active')->get();
         $activeCount = $activeTenants->count();
         $totalTenantRent = (float) $activeTenants->sum('monthly_rent');
         $avgRent = $activeCount > 0 ? (int) round($totalTenantRent / $activeCount) : 0;
@@ -59,10 +60,9 @@ class ReportController extends Controller
             return $t->end_date && $t->end_date->lte(now()->addDays(90));
         })->count();
 
-        // 4. Monthly Income Chart (last 6 cycles)
         $chartCycles = collect($availableCycles)->take(6)->reverse()->values();
-        $chartSeries = $chartCycles->map(function (string $cyc) {
-            $recs = RentRecord::with('payments')->where('billing_cycle', $cyc)->get();
+        $chartSeries = $chartCycles->map(function (string $cyc) use ($ownerId) {
+            $recs = RentRecord::forOwner($ownerId)->with('payments')->where('billing_cycle', $cyc)->get();
 
             return [
                 'cycle' => $cyc,
@@ -106,9 +106,10 @@ class ReportController extends Controller
 
     public function exportCsv(Request $request, NexRentExcelExporter $exporter): Response
     {
+        $ownerId = Auth::user()->ownerAccountId();
         $period = (string) $request->query('period', 'ALL');
 
-        $recordsQuery = RentRecord::with(['tenant', 'property', 'payments']);
+        $recordsQuery = RentRecord::forOwner($ownerId)->with(['tenant', 'property', 'payments']);
         if ($period !== 'ALL') {
             $recordsQuery->where('billing_cycle', $period);
         }

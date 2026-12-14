@@ -193,6 +193,7 @@
         </tbody>
       </table>
     </div>
+    {{ $records->links('partials.pagination') }}
   @else
     <div class="empty-state">
       <h3>No matching rent records</h3>
@@ -335,9 +336,6 @@
 
     if (paySelect) paySelect.addEventListener('change', syncPayFields);
     document.getElementById('openRecordPaymentBtn')?.addEventListener('click', () => openPayModal());
-    document.querySelectorAll('.js-open-pay-btn').forEach(btn => {
-      btn.addEventListener('click', () => openPayModal(btn.dataset.recordId));
-    });
     document.querySelectorAll('[data-close-pay-modal]').forEach(btn => {
       btn.addEventListener('click', () => payModal.classList.remove('open'));
     });
@@ -347,38 +345,44 @@
       btn.addEventListener('click', () => genModal.classList.remove('open'));
     });
 
-    document.querySelectorAll('.js-view-receipt-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const rec = JSON.parse(btn.getAttribute('data-receipt'));
-        const rowsHtml = rec.payments.map(p => `
-          <div class="kv-row">
-            <span class="kv-key">${ui.escapeHtml(p.date)} · ${ui.escapeHtml(p.method)} (${ui.escapeHtml(p.reference)})</span>
-            <span class="kv-val">₹${ui.escapeHtml(p.amount)}</span>
-          </div>
-        `).join('');
+    document.addEventListener('click', (e) => {
+      const payBtn = e.target.closest('.js-open-pay-btn');
+      if (payBtn) {
+        openPayModal(payBtn.dataset.recordId);
+        return;
+      }
 
-        ui.openModal({
-          title: 'Payment Receipt #RN-' + rec.id,
-          small: true,
-          bodyHtml: `
-            <div class="receipt-hero">
-              <div>
-                <div class="receipt-amount-label">Total Paid (${ui.escapeHtml(rec.cycle)})</div>
-                <div class="receipt-amount-value">₹${ui.escapeHtml(rec.amount_paid)} <span style="font-size:0.85rem;color:var(--text-muted);font-weight:500;">/ ₹${ui.escapeHtml(rec.amount_due)}</span></div>
-              </div>
-              <span class="badge ${rec.status === 'Paid' ? 'badge-paid' : 'badge-rented'}">${ui.escapeHtml(rec.status)}</span>
+      const receiptBtn = e.target.closest('.js-view-receipt-btn');
+      if (!receiptBtn) return;
+      const rec = JSON.parse(receiptBtn.getAttribute('data-receipt'));
+      const rowsHtml = rec.payments.map(p => `
+        <div class="kv-row">
+          <span class="kv-key">${ui.escapeHtml(p.date)} · ${ui.escapeHtml(p.method)} (${ui.escapeHtml(p.reference)})</span>
+          <span class="kv-val">₹${ui.escapeHtml(p.amount)}</span>
+        </div>
+      `).join('');
+
+      ui.openModal({
+        title: 'Payment Receipt #RN-' + rec.id,
+        small: true,
+        bodyHtml: `
+          <div class="receipt-hero">
+            <div>
+              <div class="receipt-amount-label">Total Paid (${ui.escapeHtml(rec.cycle)})</div>
+              <div class="receipt-amount-value">₹${ui.escapeHtml(rec.amount_paid)} <span style="font-size:0.85rem;color:var(--text-muted);font-weight:500;">/ ₹${ui.escapeHtml(rec.amount_due)}</span></div>
             </div>
-            <div class="kv-list">
-              <div class="kv-row"><span class="kv-key">Tenant</span><span class="kv-val">${ui.escapeHtml(rec.tenant_name)}</span></div>
-              <div class="kv-row"><span class="kv-key">Property</span><span class="kv-val">${ui.escapeHtml(rec.property_name)}</span></div>
-              <div class="kv-row"><span class="kv-key">Remaining Balance</span><span class="kv-val">₹${ui.escapeHtml(rec.balance)}</span></div>
-              ${rowsHtml}
-            </div>
-          `,
-          footerHtml: '<button type="button" class="btn btn-primary" id="closeReceiptBtn">Done</button>'
-        });
-        document.getElementById('closeReceiptBtn').addEventListener('click', ui.closeModal);
+            <span class="badge ${rec.status === 'Paid' ? 'badge-paid' : 'badge-rented'}">${ui.escapeHtml(rec.status)}</span>
+          </div>
+          <div class="kv-list">
+            <div class="kv-row"><span class="kv-key">Tenant</span><span class="kv-val">${ui.escapeHtml(rec.tenant_name)}</span></div>
+            <div class="kv-row"><span class="kv-key">Property</span><span class="kv-val">${ui.escapeHtml(rec.property_name)}</span></div>
+            <div class="kv-row"><span class="kv-key">Remaining Balance</span><span class="kv-val">₹${ui.escapeHtml(rec.balance)}</span></div>
+            ${rowsHtml}
+          </div>
+        `,
+        footerHtml: '<button type="button" class="btn btn-primary" id="closeReceiptBtn">Done</button>'
       });
+      document.getElementById('closeReceiptBtn').addEventListener('click', ui.closeModal);
     });
 
     @if($openRecordModal)

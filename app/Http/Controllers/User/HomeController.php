@@ -10,14 +10,14 @@ class HomeController extends Controller
 {
     public function index(): View
     {
-        $featuredProperties = Property::with('primaryImage')
-            ->where('status', 'Available')
+        $featuredProperties = Property::publiclyVisible(true)
+            ->with(['primaryImage', 'owner.ownerProfile'])
             ->orderByDesc('is_featured')
             ->orderBy('id')
             ->take(3)
             ->get();
 
-        $totalProperties = Property::count();
+        $totalProperties = Property::publiclyVisible(true)->count();
 
         return view('user.home', [
             'activePage' => 'home',

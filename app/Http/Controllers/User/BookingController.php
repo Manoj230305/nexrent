@@ -16,11 +16,14 @@ class BookingController extends Controller
     public function create(Request $request, ?Property $property = null): View
     {
         if (! $property && $request->session()->has('pending_property_id')) {
-            $property = Property::with('primaryImage')->find($request->session()->get('pending_property_id'));
+            $property = Property::publiclyVisible(false)
+                ->with(['primaryImage', 'owner.ownerProfile'])
+                ->find($request->session()->get('pending_property_id'));
         }
 
         if ($property) {
-            $property->load('primaryImage');
+            abort_unless($property->isPubliclyVisible(false), 404);
+            $property->load(['primaryImage', 'owner.ownerProfile']);
         }
 
         return view('user.bookings.create', [
@@ -33,10 +36,10 @@ class BookingController extends Controller
 
     public function store(BookingRequestStoreRequest $request, Property $property): RedirectResponse
     {
-        if (! $property->isAvailable()) {
+        if (! $property->isPubliclyVisible(true) || ! $property->owner_id) {
             return redirect()
-                ->route('booking.create', $property)
-                ->with('error', 'This property is currently leased and not accepting new booking requests.');
+                ->route('booking.create', $property->isPubliclyVisible(false) ? $property : null)
+                ->with('error', 'This property is currently unavailable and not accepting new booking requests.');
         }
 
         $data = $request->validated();
@@ -45,6 +48,7 @@ class BookingController extends Controller
             'reference_no' => BookingRequest::generateReferenceNo(),
             'user_id' => Auth::id(),
             'property_id' => $property->id,
+            'owner_id' => $property->owner_id,
             'customer_name' => trim($data['customer_name']),
             'email' => strtolower(trim($data['email'])),
             'mobile' => preg_replace('/\s+/', '', $data['mobile']),
@@ -63,11 +67,11 @@ class BookingController extends Controller
 
     public function success(BookingRequest $bookingRequest): View
     {
-        if ($bookingRequest->user_id !== Auth::id()) {
+        if ((int) $bookingRequest->user_id !== (int) Auth::id()) {
             abort(403, 'Unauthorized access to booking confirmation.');
         }
 
-        $bookingRequest->load('property.primaryImage');
+        $bookingRequest->load(['property.primaryImage', 'owner.ownerProfile']);
 
         return view('user.bookings.success', [
             'activePage' => 'properties',

@@ -10,7 +10,7 @@ class SitemapController extends Controller
 {
     public function index(): Response
     {
-        $properties = Property::orderBy('id')->get();
+        $properties = Property::publiclyVisible(true)->orderBy('id')->get();
         $latestPropertyUpdate = $properties->max('updated_at');
 
         $urls = [

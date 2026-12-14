@@ -54,15 +54,39 @@
         </div>
 
         <div class="form-group">
-          <label for="ownerEmail" class="form-label">Email Address <span class="required-star">*</span></label>
+          <label for="businessName" class="form-label">Business / Portfolio Name</label>
+          <input type="text" id="businessName" name="business_name" value="{{ old('business_name', $profile?->business_name) }}" class="form-control @error('business_name') is-invalid @enderror" />
+          @error('business_name')<div class="form-error">{{ $message }}</div>@enderror
+        </div>
+
+        <div class="form-group">
+          <label for="ownerEmail" class="form-label">Login Email Address <span class="required-star">*</span></label>
           <input type="email" id="ownerEmail" name="email" value="{{ old('email', $owner->email) }}" class="form-control @error('email') is-invalid @enderror" required />
           @error('email')<div class="form-error">{{ $message }}</div>@enderror
         </div>
 
         <div class="form-group">
-          <label for="ownerMobile" class="form-label">Mobile Number <span class="required-star">*</span></label>
+          <label for="ownerMobile" class="form-label">Contact Mobile Number <span class="required-star">*</span></label>
           <input type="tel" id="ownerMobile" name="mobile" value="{{ old('mobile', $owner->mobile) }}" class="form-control @error('mobile') is-invalid @enderror" required />
           @error('mobile')<div class="form-error">{{ $message }}</div>@enderror
+        </div>
+
+        <div class="form-group">
+          <label for="publicEmail" class="form-label">Public Inquiry Email</label>
+          <input type="email" id="publicEmail" name="public_email" value="{{ old('public_email', $profile?->public_email) }}" class="form-control @error('public_email') is-invalid @enderror" placeholder="Shown to renters on your property pages" />
+          @error('public_email')<div class="form-error">{{ $message }}</div>@enderror
+        </div>
+
+        <div class="form-group">
+          <label for="ownerCity" class="form-label">City</label>
+          <input type="text" id="ownerCity" name="city" value="{{ old('city', $profile?->city) }}" class="form-control @error('city') is-invalid @enderror" />
+          @error('city')<div class="form-error">{{ $message }}</div>@enderror
+        </div>
+
+        <div class="form-group">
+          <label for="ownerAddress" class="form-label">Address</label>
+          <input type="text" id="ownerAddress" name="address" value="{{ old('address', $profile?->address) }}" class="form-control @error('address') is-invalid @enderror" />
+          @error('address')<div class="form-error">{{ $message }}</div>@enderror
         </div>
 
         <div class="form-actions">

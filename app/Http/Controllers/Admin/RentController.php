@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -17,9 +18,12 @@ class RentController extends Controller
 {
     public function index(Request $request): View
     {
-        $this->refreshOverdueStatuses();
+        $ownerId = Auth::user()->ownerAccountId();
 
-        $availableCycles = RentRecord::select('billing_cycle')
+        $this->refreshOverdueStatuses($ownerId);
+
+        $availableCycles = RentRecord::forOwner($ownerId)
+            ->select('billing_cycle')
             ->distinct()
             ->orderByDesc('billing_cycle')
             ->pluck('billing_cycle')
@@ -35,54 +39,51 @@ class RentController extends Controller
         $status = (string) $request->query('status', 'All');
         $q = trim((string) $request->query('q', ''));
 
-        $cycleQuery = RentRecord::with(['tenant', 'property', 'payments']);
+        $cycleQuery = RentRecord::forOwner($ownerId)->with(['tenant', 'property', 'payments']);
         if ($cycle !== 'ALL') {
             $cycleQuery->where('billing_cycle', $cycle);
         }
 
-        $cycleRecords = $cycleQuery->orderByDesc('billing_cycle')->orderBy('due_date')->get();
+        $allCycleRecords = $cycleQuery->orderByDesc('billing_cycle')->orderBy('due_date')->get();
 
-        // KPIs computed from all records in selected cycle (before search/status filter)
-        $expected = $cycleRecords->sum('amount_due');
-        $collected = $cycleRecords->sum(fn ($r) => $r->amount_paid);
-        $pendingBalance = $cycleRecords
-            ->whereIn('status', ['Pending', 'Partial'])
-            ->sum(fn ($r) => $r->balance);
-        $overdueBalance = $cycleRecords
-            ->where('status', 'Overdue')
-            ->sum(fn ($r) => $r->balance);
+        // KPIs computed from all owner records in selected cycle
+        $expected = $allCycleRecords->sum('amount_due');
+        $collected = $allCycleRecords->sum(fn ($r) => $r->amount_paid);
+        $pendingBalance = $allCycleRecords->whereIn('status', ['Pending', 'Partial'])->sum(fn ($r) => $r->balance);
+        $overdueBalance = $allCycleRecords->where('status', 'Overdue')->sum(fn ($r) => $r->balance);
 
-        $filtered = $cycleRecords->filter(function (RentRecord $rec) use ($status, $q) {
-            if ($status !== 'All' && $rec->status !== $status) {
-                return false;
-            }
-            if ($q !== '') {
-                $needle = mb_strtolower($q);
-                $tName = mb_strtolower($rec->tenant?->name ?? '');
-                $pName = mb_strtolower($rec->property?->name ?? '');
-                $refs = mb_strtolower($rec->payments->pluck('reference')->implode(' '));
-                if (! str_contains($tName, $needle) && ! str_contains($pName, $needle) && ! str_contains($refs, $needle)) {
-                    return false;
-                }
-            }
+        $records = RentRecord::forOwner($ownerId)
+            ->with(['tenant', 'property', 'payments'])
+            ->when($cycle !== 'ALL', fn ($query) => $query->where('billing_cycle', $cycle))
+            ->when($status !== 'All' && in_array($status, ['Paid', 'Partial', 'Pending', 'Overdue'], true), fn ($query) => $query->where('status', $status))
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($sub) use ($q) {
+                    $sub->whereHas('tenant', fn ($tq) => $tq->where('name', 'like', "%{$q}%"))
+                        ->orWhereHas('property', fn ($pq) => $pq->where('name', 'like', "%{$q}%")->orWhere('location', 'like', "%{$q}%"))
+                        ->orWhereHas('payments', fn ($rq) => $rq->where('reference', 'like', "%{$q}%"));
+                });
+            })
+            ->orderByDesc('billing_cycle')
+            ->orderBy('due_date')
+            ->paginate(15)
+            ->withQueryString();
 
-            return true;
-        })->values();
-
-        $unpaidRecords = RentRecord::with(['tenant', 'property', 'payments'])
+        $unpaidRecords = RentRecord::forOwner($ownerId)
+            ->with(['tenant', 'property', 'payments'])
             ->whereIn('status', ['Pending', 'Partial', 'Overdue'])
             ->orderByDesc('billing_cycle')
             ->get();
 
-        $activeTenants = Tenant::with('property')
+        $activeTenants = Tenant::forOwner($ownerId)
+            ->with('property')
             ->where('status', 'Active')
             ->orderBy('name')
             ->get();
 
         return view('admin.rent.index', [
             'activePage' => 'rent',
-            'records' => $filtered,
-            'cycleTotalCount' => $cycleRecords->count(),
+            'records' => $records,
+            'cycleTotalCount' => $allCycleRecords->count(),
             'availableCycles' => $availableCycles,
             'selectedCycle' => $cycle,
             'filters' => [
@@ -105,6 +106,8 @@ class RentController extends Controller
 
     public function generateCycle(Request $request): RedirectResponse
     {
+        $ownerId = Auth::user()->ownerAccountId();
+
         $data = $request->validate([
             'billing_cycle' => ['required', 'regex:/^\d{4}-\d{2}$/'],
             'due_day' => ['required', 'integer', 'min:1', 'max:28'],
@@ -112,18 +115,21 @@ class RentController extends Controller
 
         $cycle = $data['billing_cycle'];
         $dueDate = Carbon::createFromFormat('Y-m-d', $cycle . '-' . str_pad((string) $data['due_day'], 2, '0', STR_PAD_LEFT));
-        $activeTenants = Tenant::where('status', 'Active')->get();
+        $activeTenants = Tenant::forOwner($ownerId)->with('activeTenancy')->where('status', 'Active')->get();
 
         $created = 0;
-        DB::transaction(function () use ($activeTenants, $cycle, $dueDate, &$created) {
+        DB::transaction(function () use ($activeTenants, $cycle, $dueDate, $ownerId, &$created) {
             foreach ($activeTenants as $tenant) {
-                $exists = RentRecord::where('tenant_id', $tenant->id)
+                $exists = RentRecord::forOwner($ownerId)
+                    ->where('tenant_id', $tenant->id)
                     ->where('billing_cycle', $cycle)
                     ->exists();
 
                 if (! $exists) {
                     RentRecord::create([
+                        'owner_id' => $ownerId,
                         'tenant_id' => $tenant->id,
+                        'tenancy_id' => $tenant->activeTenancy?->id,
                         'property_id' => $tenant->property_id,
                         'billing_cycle' => $cycle,
                         'due_date' => $dueDate->toDateString(),
@@ -146,16 +152,22 @@ class RentController extends Controller
 
     public function storeRecord(Request $request): RedirectResponse
     {
+        $ownerId = Auth::user()->ownerAccountId();
+
         $data = $request->validate([
-            'tenant_id' => ['required', 'exists:tenants,id'],
+            'tenant_id' => [
+                'required',
+                Rule::exists('tenants', 'id')->where('owner_id', $ownerId),
+            ],
             'billing_cycle' => ['required', 'regex:/^\d{4}-\d{2}$/'],
             'due_date' => ['required', 'date'],
             'amount_due' => ['required', 'numeric', 'min:1'],
         ]);
 
-        $tenant = Tenant::findOrFail($data['tenant_id']);
+        $tenant = Tenant::forOwner($ownerId)->with('activeTenancy')->findOrFail($data['tenant_id']);
 
-        $duplicate = RentRecord::where('tenant_id', $tenant->id)
+        $duplicate = RentRecord::forOwner($ownerId)
+            ->where('tenant_id', $tenant->id)
             ->where('billing_cycle', $data['billing_cycle'])
             ->exists();
 
@@ -165,7 +177,9 @@ class RentController extends Controller
 
         $dueDate = Carbon::parse($data['due_date']);
         RentRecord::create([
+            'owner_id' => $ownerId,
             'tenant_id' => $tenant->id,
+            'tenancy_id' => $tenant->activeTenancy?->id,
             'property_id' => $tenant->property_id,
             'billing_cycle' => $data['billing_cycle'],
             'due_date' => $dueDate->toDateString(),
@@ -180,8 +194,14 @@ class RentController extends Controller
 
     public function recordPayment(Request $request): RedirectResponse
     {
+        $ownerId = Auth::user()->ownerAccountId();
+
         $data = $request->validate([
-            'rent_record_id' => ['required', 'integer', 'exists:rent_records,id'],
+            'rent_record_id' => [
+                'required',
+                'integer',
+                Rule::exists('rent_records', 'id')->where('owner_id', $ownerId),
+            ],
             'amount' => ['required', 'numeric', 'min:1'],
             'payment_date' => ['required', 'date'],
             'payment_method' => ['required', Rule::in(['UPI', 'Bank Transfer', 'Cash'])],
@@ -189,8 +209,14 @@ class RentController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $error = DB::transaction(function () use ($data) {
-            $record = RentRecord::with('payments')->lockForUpdate()->findOrFail($data['rent_record_id']);
+        $error = DB::transaction(function () use ($data, $ownerId) {
+            $record = RentRecord::forOwner($ownerId)
+                ->with('payments')
+                ->lockForUpdate()
+                ->findOrFail($data['rent_record_id']);
+
+            $this->authorize('recordPayment', $record);
+
             $remaining = $record->balance;
 
             if ($remaining <= 0) {
@@ -202,6 +228,8 @@ class RentController extends Controller
             }
 
             RentPayment::create([
+                'owner_id' => $ownerId,
+                'recorded_by' => Auth::id(),
                 'rent_record_id' => $record->id,
                 'amount' => $data['amount'],
                 'payment_date' => $data['payment_date'],
@@ -224,11 +252,12 @@ class RentController extends Controller
             ->with('success', 'Rent payment recorded successfully.');
     }
 
-    private function refreshOverdueStatuses(): void
+    private function refreshOverdueStatuses(int $ownerId): void
     {
         $today = now()->toDateString();
 
-        RentRecord::whereIn('status', ['Pending', 'Partial'])
+        RentRecord::forOwner($ownerId)
+            ->whereIn('status', ['Pending', 'Partial'])
             ->whereDate('due_date', '<', $today)
             ->update(['status' => 'Overdue']);
     }

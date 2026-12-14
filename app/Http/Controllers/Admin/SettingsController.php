@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\OwnerProfile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -13,9 +15,12 @@ class SettingsController extends Controller
 {
     public function index(): View
     {
+        $owner = Auth::user()->load('ownerProfile');
+
         return view('admin.settings.index', [
             'activePage' => 'settings',
-            'owner' => Auth::user(),
+            'owner' => $owner,
+            'profile' => $owner->resolvedOwnerProfile(),
         ]);
     }
 
@@ -25,17 +30,39 @@ class SettingsController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:255'],
+            'business_name' => ['nullable', 'string', 'min:2', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($owner->id)],
             'mobile' => ['required', 'string', 'regex:/^(\+?91[\s\-]?)?[6-9]\d{9}$|^\d{10}$/'],
+            'public_email' => ['nullable', 'email', 'max:255'],
+            'city' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:500'],
         ], [
             'mobile.regex' => 'Enter a valid 10-digit mobile number.',
         ]);
 
-        $owner->update([
-            'name' => trim($data['name']),
-            'email' => strtolower(trim($data['email'])),
-            'mobile' => preg_replace('/\s+/', '', $data['mobile']),
-        ]);
+        DB::transaction(function () use ($owner, $data) {
+            $cleanMobile = preg_replace('/\s+/', '', $data['mobile']);
+            $owner->update([
+                'name' => trim($data['name']),
+                'email' => strtolower(trim($data['email'])),
+                'mobile' => $cleanMobile,
+            ]);
+
+            if ($owner->owner_id === null) {
+                $existing = $owner->ownerProfile;
+                OwnerProfile::updateOrCreate(
+                    ['user_id' => $owner->id],
+                    [
+                        'business_name' => ! empty($data['business_name']) ? trim($data['business_name']) : ($existing?->business_name ?: trim($data['name']) . ' Rentals'),
+                        'owner_name' => trim($data['name']),
+                        'contact_number' => $cleanMobile,
+                        'public_email' => ! empty($data['public_email']) ? strtolower(trim($data['public_email'])) : $existing?->public_email,
+                        'city' => array_key_exists('city', $data) ? trim((string) $data['city']) : $existing?->city,
+                        'address' => array_key_exists('address', $data) ? trim((string) $data['address']) : $existing?->address,
+                    ]
+                );
+            }
+        });
 
         return back()->with('success', 'Owner profile updated.');
     }

@@ -30,7 +30,7 @@
       'description' => 'Browse ' . $totalCount . ' direct-owner rental properties including apartments, houses, villas, studios, and shops with transparent rent and zero brokerage.',
       'mainEntity' => [
           '@type' => 'ItemList',
-          'numberOfItems' => $properties->count(),
+          'numberOfItems' => $properties->total(),
           'itemListElement' => $listingItems,
       ],
   ];
@@ -102,9 +102,9 @@
 <section style="padding-bottom:72px;">
   <div class="container">
     <div class="listings-toolbar">
-      <div id="results-count" class="results-summary">
-        Showing <strong>{{ $properties->count() }}</strong> of <strong>{{ $totalCount }}</strong> rental properties
-      </div>
+        <div id="results-count" class="results-summary">
+          Showing <strong>{{ $properties->count() }}</strong> of <strong>{{ $properties->total() }}</strong> available properties
+        </div>
 
       <div class="toolbar-controls">
         <label class="availability-toggle">
@@ -146,6 +146,7 @@
           @include('user.partials.property-card', ['property' => $property])
         @endforeach
       </div>
+      {{ $properties->links('partials.pagination') }}
     @else
       <div id="properties-empty-state" class="empty-state">
         <div class="empty-state-icon">

@@ -161,6 +161,7 @@
         </tbody>
       </table>
     </div>
+    {{ $bookings->links('partials.pagination') }}
   @else
     <div class="empty-state">
       <h3>No booking requests found</h3>
@@ -174,47 +175,47 @@
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     const ui = window.RentNestAdminUI;
-    document.querySelectorAll('.js-view-booking').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const b = JSON.parse(btn.getAttribute('data-booking'));
-        ui.openModal({
-          title: 'Booking Request ' + b.reference_no,
-          bodyHtml: `
-            <div class="detail-grid">
-              <div class="detail-card">
-                <div class="detail-item-label">Applicant</div>
-                <div class="detail-item-value">${ui.escapeHtml(b.customer_name)}</div>
-              </div>
-              <div class="detail-card">
-                <div class="detail-item-label">Status</div>
-                <div class="detail-item-value">${ui.escapeHtml(b.status)}</div>
-              </div>
-              <div class="detail-card">
-                <div class="detail-item-label">Email</div>
-                <div class="detail-item-value">${ui.escapeHtml(b.email)}</div>
-              </div>
-              <div class="detail-card">
-                <div class="detail-item-label">Mobile</div>
-                <div class="detail-item-value">${ui.escapeHtml(b.mobile)}</div>
-              </div>
-              <div class="detail-card">
-                <div class="detail-item-label">Requested Property</div>
-                <div class="detail-item-value">${ui.escapeHtml(b.property_name)}</div>
-              </div>
-              <div class="detail-card">
-                <div class="detail-item-label">Move-in &amp; Duration</div>
-                <div class="detail-item-value">${ui.escapeHtml(b.move_in_date)} · ${ui.escapeHtml(b.rental_duration)}</div>
-              </div>
-              <div class="detail-card full">
-                <div class="detail-item-label">Customer Message</div>
-                <div class="detail-item-value" style="font-weight:400;color:var(--text-secondary);">${b.message ? ui.escapeHtml(b.message) : 'No message provided.'}</div>
-              </div>
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('.js-view-booking');
+      if (!btn) return;
+      const b = JSON.parse(btn.getAttribute('data-booking'));
+      ui.openModal({
+        title: 'Booking Request ' + b.reference_no,
+        bodyHtml: `
+          <div class="detail-grid">
+            <div class="detail-card">
+              <div class="detail-item-label">Applicant</div>
+              <div class="detail-item-value">${ui.escapeHtml(b.customer_name)}</div>
             </div>
-          `,
-          footerHtml: `<button type="button" class="btn btn-secondary" id="closeBookingModal">Close</button>`
-        });
-        document.getElementById('closeBookingModal').addEventListener('click', ui.closeModal);
+            <div class="detail-card">
+              <div class="detail-item-label">Status</div>
+              <div class="detail-item-value">${ui.escapeHtml(b.status)}</div>
+            </div>
+            <div class="detail-card">
+              <div class="detail-item-label">Email</div>
+              <div class="detail-item-value">${ui.escapeHtml(b.email)}</div>
+            </div>
+            <div class="detail-card">
+              <div class="detail-item-label">Mobile</div>
+              <div class="detail-item-value">${ui.escapeHtml(b.mobile)}</div>
+            </div>
+            <div class="detail-card">
+              <div class="detail-item-label">Requested Property</div>
+              <div class="detail-item-value">${ui.escapeHtml(b.property_name)}</div>
+            </div>
+            <div class="detail-card">
+              <div class="detail-item-label">Move-in &amp; Duration</div>
+              <div class="detail-item-value">${ui.escapeHtml(b.move_in_date)} · ${ui.escapeHtml(b.rental_duration)}</div>
+            </div>
+            <div class="detail-card full">
+              <div class="detail-item-label">Customer Message</div>
+              <div class="detail-item-value" style="font-weight:400;color:var(--text-secondary);">${b.message ? ui.escapeHtml(b.message) : 'No message provided.'}</div>
+            </div>
+          </div>
+        `,
+        footerHtml: `<button type="button" class="btn btn-secondary" id="closeBookingModal">Close</button>`
       });
+      document.getElementById('closeBookingModal').addEventListener('click', ui.closeModal);
     });
   });
 </script>

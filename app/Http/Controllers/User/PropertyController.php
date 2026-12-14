@@ -17,14 +17,12 @@ class PropertyController extends Controller
         $bedrooms = (string) $request->query('bedrooms', 'all');
         $minRent = $request->query('minRent');
         $maxRent = $request->query('maxRent');
-        $availableOnly = $request->boolean('available_only');
+        $availableOnly = $request->boolean('available_only', true);
         $sort = (string) $request->query('sort', 'featured');
 
-        $query = Property::with('primaryImage');
-
-        if ($availableOnly) {
-            $query->where('status', 'Available');
-        }
+        // Common User Portal always displays approved, active, non-archived & available properties from all approved owners
+        $query = Property::publiclyVisible(true)
+            ->with(['primaryImage', 'owner.ownerProfile']);
 
         if ($q !== '') {
             $query->where(function ($sub) use ($q) {
@@ -64,13 +62,12 @@ class PropertyController extends Controller
         } elseif ($sort === 'price-desc') {
             $query->orderByDesc('monthly_rent');
         } else {
-            $query->orderByRaw("CASE WHEN status = 'Available' THEN 0 ELSE 1 END")
-                ->orderByDesc('is_featured')
+            $query->orderByDesc('is_featured')
                 ->orderBy('id');
         }
 
-        $properties = $query->get();
-        $totalCount = Property::count();
+        $properties = $query->paginate(12)->withQueryString();
+        $totalCount = Property::publiclyVisible(true)->count();
 
         return view('user.properties.index', [
             'activePage' => 'properties',
@@ -90,11 +87,13 @@ class PropertyController extends Controller
 
     public function show(Property $property, ?string $slug = null): View|RedirectResponse
     {
+        abort_unless($property->isPubliclyVisible(false), 404);
+
         if ($slug !== null && $slug !== $property->slug) {
             return redirect()->to($property->public_url, 301);
         }
 
-        $property->load('images');
+        $property->load(['images', 'owner.ownerProfile']);
 
         return view('user.properties.show', [
             'activePage' => 'properties',

@@ -25,16 +25,19 @@ class RentNestIntegrationTest extends TestCase
 
         // Owner is seeded via RentNestSeeder; create isolated fixtures for integration tests
         $this->seed(RentNestSeeder::class);
+        $owner = User::where('role', 'owner')->firstOrFail();
 
         User::create([
             'name' => 'Demo Customer',
             'email' => 'customer@example.test',
             'mobile' => '9876543210',
             'role' => 'customer',
+            'is_active' => true,
             'password' => Hash::make('password123'),
         ]);
 
         $availableProp = Property::create([
+            'owner_id' => $owner->id,
             'name' => 'Fixture 2 BHK Apartment',
             'type' => 'Apartment',
             'location' => 'Anna Nagar, Madurai',
@@ -45,6 +48,8 @@ class RentNestIntegrationTest extends TestCase
             'security_deposit' => 28000,
             'status' => 'Available',
             'is_featured' => true,
+            'listing_status' => 'approved',
+            'is_active' => true,
             'description' => 'Spacious 2 BHK apartment for integration tests.',
             'amenities' => ['Covered Parking'],
         ]);
@@ -56,6 +61,7 @@ class RentNestIntegrationTest extends TestCase
         ]);
 
         $rentedProp = Property::create([
+            'owner_id' => $owner->id,
             'name' => 'Fixture 3 BHK House',
             'type' => 'House',
             'location' => 'KK Nagar, Madurai',
@@ -66,11 +72,14 @@ class RentNestIntegrationTest extends TestCase
             'security_deposit' => 36000,
             'status' => 'Rented',
             'is_featured' => false,
+            'listing_status' => 'approved',
+            'is_active' => true,
             'description' => 'Occupied 3 BHK house for integration tests.',
             'amenities' => ['Power Backup'],
         ]);
 
         Tenant::create([
+            'owner_id' => $owner->id,
             'property_id' => $rentedProp->id,
             'name' => 'Existing Active Tenant',
             'email' => 'active.tenant@example.test',
@@ -274,6 +283,15 @@ class RentNestIntegrationTest extends TestCase
 
         $shop = Property::where('name', 'Corner Retail Shop')->firstOrFail();
         $this->assertSame(0, $shop->bedrooms);
+        $this->assertSame('pending', $shop->listing_status);
+
+        // Cannot appear on public User Portal until Super Admin approves the listing
+        $this->get('/properties?type=Shops')->assertOk()->assertDontSee('Corner Retail Shop');
+
+        $superAdmin = User::where('role', 'super_admin')->firstOrFail();
+        $this->actingAs($superAdmin)->patch("/super-admin/properties/{$shop->id}/approve")->assertRedirect();
+        $this->flushSession();
+        auth()->logout();
 
         $this->get('/properties?type=Shops')
             ->assertOk()
@@ -383,13 +401,13 @@ class RentNestIntegrationTest extends TestCase
 
         for ($i = 0; $i < 5; $i++) {
             $this->post('/admin/login', [
-                'email' => 'admin@rentnex.demo',
+                'email' => 'admin@nex.com',
                 'password' => 'wrongpass',
             ])->assertRedirect();
         }
 
         $this->post('/admin/login', [
-            'email' => 'admin@rentnex.demo',
+            'email' => 'admin@nex.com',
             'password' => 'wrongpass',
         ])->assertStatus(429);
     }

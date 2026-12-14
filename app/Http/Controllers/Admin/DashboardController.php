@@ -9,29 +9,35 @@ use App\Models\RentPayment;
 use App\Models\RentRecord;
 use App\Models\Tenant;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
     public function index(): View
     {
-        $totalProps = Property::count();
-        $availableProps = Property::where('status', 'Available')->count();
-        $rentedProps = Property::where('status', 'Rented')->count();
-        $activeTenants = Tenant::where('status', 'Active')->count();
-        $pendingBookings = BookingRequest::where('status', 'Pending')->count();
+        $ownerId = Auth::user()->ownerAccountId();
 
-        // Use current month if it has records, otherwise the latest cycle in DB
+        $totalProps = Property::forOwner($ownerId)->notArchived()->count();
+        $availableProps = Property::forOwner($ownerId)->notArchived()->where('status', 'Available')->count();
+        $rentedProps = Property::forOwner($ownerId)->notArchived()->where('status', 'Rented')->count();
+        $activeTenants = Tenant::forOwner($ownerId)->where('status', 'Active')->count();
+        $pendingBookings = BookingRequest::forOwner($ownerId)->where('status', 'Pending')->count();
+
+        // Use current month if it has records for this owner, otherwise the latest cycle for this owner
         $currentCycle = now()->format('Y-m');
-        if (! RentRecord::where('billing_cycle', $currentCycle)->exists()) {
-            $latestCycle = RentRecord::max('billing_cycle');
+        if (! RentRecord::forOwner($ownerId)->where('billing_cycle', $currentCycle)->exists()) {
+            $latestCycle = RentRecord::forOwner($ownerId)->max('billing_cycle');
             if ($latestCycle) {
                 $currentCycle = $latestCycle;
             }
         }
 
         $cycleLabel = Carbon::createFromFormat('Y-m', $currentCycle)->format('F Y');
-        $currentRecords = RentRecord::with('payments')->where('billing_cycle', $currentCycle)->get();
+        $currentRecords = RentRecord::forOwner($ownerId)
+            ->with('payments')
+            ->where('billing_cycle', $currentCycle)
+            ->get();
 
         $expected = $currentRecords->sum('amount_due');
         $collected = $currentRecords->sum(fn ($r) => $r->amount_paid);
@@ -40,8 +46,9 @@ class DashboardController extends Controller
         $totalPending = $pendingOnly + $overdueOnly;
         $pctCollected = $expected > 0 ? (int) round(($collected / $expected) * 100) : 0;
 
-        // Last 6 billing cycles chart series
-        $cycles = RentRecord::select('billing_cycle')
+        // Last 6 billing cycles chart series (owner-scoped)
+        $cycles = RentRecord::forOwner($ownerId)
+            ->select('billing_cycle')
             ->distinct()
             ->orderByDesc('billing_cycle')
             ->take(6)
@@ -49,8 +56,8 @@ class DashboardController extends Controller
             ->reverse()
             ->values();
 
-        $chartSeries = $cycles->map(function (string $cyc) {
-            $recs = RentRecord::with('payments')->where('billing_cycle', $cyc)->get();
+        $chartSeries = $cycles->map(function (string $cyc) use ($ownerId) {
+            $recs = RentRecord::forOwner($ownerId)->with('payments')->where('billing_cycle', $cyc)->get();
 
             return [
                 'cycle' => $cyc,
@@ -61,26 +68,26 @@ class DashboardController extends Controller
             ];
         })->all();
 
-        $recentPayments = RentPayment::with(['rentRecord.tenant', 'rentRecord.property'])
+        $recentPayments = RentPayment::forOwner($ownerId)
+            ->with(['rentRecord.tenant', 'rentRecord.property'])
             ->latest('payment_date')
             ->latest('id')
             ->take(5)
             ->get();
 
-        // Synthesize recent activity timeline from real database events
         $activities = collect();
         foreach ($recentPayments->take(3) as $pay) {
             $activities->push([
                 'type' => 'payment',
-                'text' => e($pay->rentRecord?->tenant?->name ?? 'Tenant') . ' paid ₹' . number_format($pay->amount, 0) . ' via ' . e($pay->payment_method) . ' for ' . e($pay->rentRecord?->property?->name ?? 'property') . '.',
+                'text' => ($pay->rentRecord?->tenant?->name ?? 'Tenant') . ' paid ₹' . number_format($pay->amount, 0) . ' via ' . $pay->payment_method . ' for ' . ($pay->rentRecord?->property?->name ?? 'property') . '.',
                 'time' => $pay->payment_date?->format('d M Y') ?? '',
                 'sort' => $pay->created_at?->timestamp ?? 0,
             ]);
         }
-        foreach (BookingRequest::with('property')->latest()->take(2)->get() as $bk) {
+        foreach (BookingRequest::forOwner($ownerId)->with('property')->latest()->take(2)->get() as $bk) {
             $activities->push([
                 'type' => 'alert',
-                'text' => 'Booking request ' . e($bk->reference_no) . ' from ' . e($bk->customer_name) . ' (' . e($bk->status) . ').',
+                'text' => 'Booking request ' . $bk->reference_no . ' from ' . $bk->customer_name . ' (' . $bk->status . ').',
                 'time' => $bk->created_at?->format('d M Y') ?? '',
                 'sort' => $bk->created_at?->timestamp ?? 0,
             ]);

@@ -144,6 +144,7 @@
         </tbody>
       </table>
     </div>
+    {{ $tenants->links('partials.pagination') }}
   @else
     <div class="empty-state">
       <div class="empty-state-icon">
@@ -165,47 +166,48 @@
   document.addEventListener('DOMContentLoaded', function () {
     const ui = window.RentNestAdminUI;
 
-    document.querySelectorAll('.js-view-tenant').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const t = JSON.parse(btn.getAttribute('data-tenant'));
-        const badgeCls = t.status === 'Active' ? 'badge-active' : 'badge-vacated';
-        ui.openModal({
-          title: t.name,
-          bodyHtml: `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0 18px;border-bottom:1px solid #f1f5f9;margin-bottom:18px;">
-              <div style="display:flex;align-items:center;gap:14px;">
-                <span class="avatar-circle avatar-lg">${ui.escapeHtml(t.initials)}</span>
-                <div>
-                  <div style="font-weight:700;font-size:1.05rem;">${ui.escapeHtml(t.name)}</div>
-                  <div style="font-size:0.84rem;color:var(--text-muted);">${[t.email, t.mobile].filter(Boolean).map(ui.escapeHtml).join(' · ') || 'No contact info'}</div>
-                </div>
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('.js-view-tenant');
+      if (!btn) return;
+      const t = JSON.parse(btn.getAttribute('data-tenant'));
+      const badgeCls = t.status === 'Active' ? 'badge-active' : 'badge-vacated';
+      ui.openModal({
+        title: t.name,
+        bodyHtml: `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0 18px;border-bottom:1px solid #f1f5f9;margin-bottom:18px;">
+            <div style="display:flex;align-items:center;gap:14px;">
+              <span class="avatar-circle avatar-lg">${ui.escapeHtml(t.initials)}</span>
+              <div>
+                <div style="font-weight:700;font-size:1.05rem;">${ui.escapeHtml(t.name)}</div>
+                <div style="font-size:0.84rem;color:var(--text-muted);">${[t.email, t.mobile].filter(Boolean).map(ui.escapeHtml).join(' · ') || 'No contact info'}</div>
               </div>
-              <span class="badge ${badgeCls}">${ui.escapeHtml(t.status)}</span>
             </div>
-            <div class="detail-grid">
-              <div class="detail-card"><div class="detail-item-label">Assigned Property</div><div class="detail-item-value">${ui.escapeHtml(t.property_name)}</div></div>
-              <div class="detail-card"><div class="detail-item-label">Property Location</div><div class="detail-item-value">${ui.escapeHtml(t.property_location)}</div></div>
-              <div class="detail-card"><div class="detail-item-label">Monthly Rent</div><div class="detail-item-value">₹${ui.escapeHtml(t.monthly_rent)}</div></div>
-              <div class="detail-card"><div class="detail-item-label">Security Deposit</div><div class="detail-item-value">₹${ui.escapeHtml(t.security_deposit)}</div></div>
-              <div class="detail-card"><div class="detail-item-label">Rental Start Date</div><div class="detail-item-value">${ui.escapeHtml(t.start_date)}</div></div>
-              <div class="detail-card"><div class="detail-item-label">Rental End Date</div><div class="detail-item-value">${ui.escapeHtml(t.end_date)}</div></div>
-              <div class="detail-card full"><div class="detail-item-label">Permanent Address</div><div class="detail-item-value">${ui.escapeHtml(t.address)}</div></div>
-            </div>
-          `,
-          footerHtml: `
-            <button type="button" class="btn btn-secondary" id="closeTenantModalBtn">Close</button>
-            <a href="${ui.escapeHtml(t.edit_url)}" class="btn btn-primary">Edit Tenant</a>
-          `
-        });
-        document.getElementById('closeTenantModalBtn').addEventListener('click', ui.closeModal);
+            <span class="badge ${badgeCls}">${ui.escapeHtml(t.status)}</span>
+          </div>
+          <div class="detail-grid">
+            <div class="detail-card"><div class="detail-item-label">Assigned Property</div><div class="detail-item-value">${ui.escapeHtml(t.property_name)}</div></div>
+            <div class="detail-card"><div class="detail-item-label">Property Location</div><div class="detail-item-value">${ui.escapeHtml(t.property_location)}</div></div>
+            <div class="detail-card"><div class="detail-item-label">Monthly Rent</div><div class="detail-item-value">₹${ui.escapeHtml(t.monthly_rent)}</div></div>
+            <div class="detail-card"><div class="detail-item-label">Security Deposit</div><div class="detail-item-value">₹${ui.escapeHtml(t.security_deposit)}</div></div>
+            <div class="detail-card"><div class="detail-item-label">Rental Start Date</div><div class="detail-item-value">${ui.escapeHtml(t.start_date)}</div></div>
+            <div class="detail-card"><div class="detail-item-label">Rental End Date</div><div class="detail-item-value">${ui.escapeHtml(t.end_date)}</div></div>
+            <div class="detail-card full"><div class="detail-item-label">Permanent Address</div><div class="detail-item-value">${ui.escapeHtml(t.address)}</div></div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" class="btn btn-secondary" id="closeTenantModalBtn">Close</button>
+          <a href="${ui.escapeHtml(t.edit_url)}" class="btn btn-primary">Edit Tenant</a>
+        `
       });
+      document.getElementById('closeTenantModalBtn').addEventListener('click', ui.closeModal);
     });
 
-    document.querySelectorAll('.js-end-tenancy-form').forEach(function (form) {
-      form.addEventListener('submit', function (e) {
+    document.addEventListener('submit', function (e) {
+      const endForm = e.target.closest('.js-end-tenancy-form');
+      if (endForm) {
         e.preventDefault();
-        const name = form.dataset.name;
-        const prop = form.dataset.prop;
+        const name = endForm.dataset.name;
+        const prop = endForm.dataset.prop;
         ui.openModal({
           title: 'End Tenancy?',
           small: true,
@@ -216,15 +218,15 @@
           `
         });
         document.getElementById('cancelEndBtn').addEventListener('click', ui.closeModal);
-        document.getElementById('confirmEndBtn').addEventListener('click', () => form.submit());
-      });
-    });
+        document.getElementById('confirmEndBtn').addEventListener('click', () => endForm.submit());
+        return;
+      }
 
-    document.querySelectorAll('.js-delete-tenant-form').forEach(function (form) {
-      form.addEventListener('submit', function (e) {
+      const delForm = e.target.closest('.js-delete-tenant-form');
+      if (delForm) {
         e.preventDefault();
-        const name = form.dataset.name;
-        const prop = form.dataset.prop;
+        const name = delForm.dataset.name;
+        const prop = delForm.dataset.prop;
         const note = prop ? ` "${prop}" will automatically become Available again.` : '';
         ui.openModal({
           title: 'Remove Tenant?',
@@ -236,8 +238,8 @@
           `
         });
         document.getElementById('cancelDelTenant').addEventListener('click', ui.closeModal);
-        document.getElementById('confirmDelTenant').addEventListener('click', () => form.submit());
-      });
+        document.getElementById('confirmDelTenant').addEventListener('click', () => delForm.submit());
+      }
     });
   });
 </script>

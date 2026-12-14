@@ -6,16 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Models\BookingRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class BookingRequestController extends Controller
 {
     public function index(Request $request): View
     {
+        $ownerId = Auth::user()->ownerAccountId();
         $q = trim((string) $request->query('q', ''));
         $status = (string) $request->query('status', 'All');
 
-        $bookings = BookingRequest::with(['property', 'user', 'tenant'])
+        $bookings = BookingRequest::forOwner($ownerId)
+            ->with(['property', 'user', 'tenant', 'tenancy'])
             ->when($q !== '', function ($query) use ($q) {
                 $query->where(function ($sub) use ($q) {
                     $sub->where('reference_no', 'like', "%{$q}%")
@@ -32,13 +35,14 @@ class BookingRequestController extends Controller
                 $query->where('status', $status);
             })
             ->latest()
-            ->get();
+            ->paginate(15)
+            ->withQueryString();
 
         $counts = [
-            'total' => BookingRequest::count(),
-            'pending' => BookingRequest::where('status', 'Pending')->count(),
-            'approved' => BookingRequest::where('status', 'Approved')->count(),
-            'rejected' => BookingRequest::where('status', 'Rejected')->count(),
+            'total' => BookingRequest::forOwner($ownerId)->count(),
+            'pending' => BookingRequest::forOwner($ownerId)->where('status', 'Pending')->count(),
+            'approved' => BookingRequest::forOwner($ownerId)->where('status', 'Approved')->count(),
+            'rejected' => BookingRequest::forOwner($ownerId)->where('status', 'Rejected')->count(),
         ];
 
         return view('admin.bookings.index', [
@@ -54,6 +58,8 @@ class BookingRequestController extends Controller
 
     public function approve(Request $request, BookingRequest $bookingRequest): RedirectResponse
     {
+        $this->authorize('approve', $bookingRequest);
+
         if ($bookingRequest->status !== 'Pending') {
             return back()->with('error', 'Only pending booking requests can be updated.');
         }
@@ -73,6 +79,8 @@ class BookingRequestController extends Controller
 
     public function reject(Request $request, BookingRequest $bookingRequest): RedirectResponse
     {
+        $this->authorize('reject', $bookingRequest);
+
         if ($bookingRequest->status !== 'Pending') {
             return back()->with('error', 'Only pending booking requests can be updated.');
         }

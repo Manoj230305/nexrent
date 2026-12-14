@@ -168,7 +168,7 @@
           <span class="section-eyebrow">About NexRent</span>
           <h2>Comfortable Living Without Broker Hassles</h2>
           <p>
-            NexRent is a single-owner residential and commercial rental portfolio committed to providing clean, thoughtfully maintained spaces across prime neighborhoods. From cozy studios and apartments to spacious villas and commercial shops, every property is inspected, maintained, and leased directly by the owner.
+            NexRent brings together verified direct-owner residential and commercial rental properties on one unified platform. From cozy studios and apartments to spacious villas and commercial shops, every property is managed and leased directly by its verified owner.
           </p>
           <p>
             Browse every listing freely without creating an account. Only when you find the right home and click <strong>Book Now</strong> will we ask you to sign in and send your move-in request.
