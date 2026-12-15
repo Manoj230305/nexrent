@@ -2,12 +2,31 @@
    NexRent - Responsive Media Queries (Tablet & Mobile)
    ========================================================================== */
 
+@media (max-width: 1120px) {
+  .category-rail {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1024px) {
-  .hero-search-card {
+  .hero-stage {
+    padding: 12px 16px 22px;
+  }
+
+  .hero-frame {
+    padding: 22px 24px 24px;
+    min-height: 560px;
+  }
+
+  .hero-bottom-grid.hero-bottom-single {
+    padding-top: 72px;
+  }
+
+  .hero-search-glass {
     grid-template-columns: 1fr 1fr;
   }
 
-  .hero-search-card .btn {
+  .hero-search-glass .hero-search-btn {
     grid-column: span 2;
   }
 
@@ -67,6 +86,7 @@
     padding: 14px 24px;
     border-bottom: 1px solid var(--border-color);
     box-shadow: var(--shadow-md);
+    border-radius: 0;
   }
 
   .site-header.nav-open .nav-links {
@@ -75,29 +95,79 @@
   }
 
   .site-header.nav-open .nav-actions {
-    top: calc(var(--header-height) + 196px);
+    top: calc(var(--header-height) + 236px);
     padding-top: 12px;
     padding-bottom: 20px;
   }
 
-  .hero-section {
-    padding: 56px 0 92px;
-    min-height: 460px;
+  .hero-stage {
+    padding: 10px 14px 18px;
   }
 
-  .hero-search-card {
+  .hero-frame {
+    border-radius: 22px;
+    padding: 18px 18px 20px;
+    min-height: 520px;
+  }
+
+  .hero-canvas-img,
+  .hero-canvas-scrim {
+    border-radius: 22px;
+  }
+
+  .hero-hairline {
+    inset: 8px;
+    border-radius: 16px;
+  }
+
+  .hero-bottom-grid.hero-bottom-single {
+    padding-top: 48px;
+    padding-bottom: 20px;
+  }
+
+  .hero-search-glass {
     grid-template-columns: 1fr;
   }
 
-  .hero-search-card .btn {
+  .hero-search-glass .hero-search-btn {
     grid-column: span 1;
   }
 
-  .about-grid,
+  .category-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .about-editorial-grid,
   .contact-banner,
   .auth-card {
     grid-template-columns: 1fr;
     gap: 28px;
+  }
+
+  .about-visual-stack {
+    padding: 0;
+  }
+
+  .about-main-photo {
+    height: 310px;
+  }
+
+  .about-accent-photo {
+    display: none;
+  }
+
+  .about-float-metrics {
+    margin: -36px 12px 0;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .about-stat-divider {
+    display: none;
+  }
+
+  .about-pillars {
+    grid-template-columns: 1fr;
   }
 
   .auth-visual {
@@ -172,6 +242,10 @@
 @media (max-width: 480px) {
   .container {
     padding: 0 16px;
+  }
+
+  .category-rail {
+    grid-template-columns: 1fr;
   }
 
   .details-specs-grid {

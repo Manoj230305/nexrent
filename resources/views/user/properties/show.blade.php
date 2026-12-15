@@ -132,7 +132,7 @@
 
 <div class="container details-layout">
   <div>
-    <div class="gallery-card">
+    <div class="gallery-card" data-reveal="up">
       <div class="gallery-main">
         <img id="gallery-active-img" src="{{ $imageUrls[0] }}" alt="{{ $property->name }} — {{ $property->type }} in {{ $property->location }}" fetchpriority="high" decoding="async">
         @if(count($imageUrls) > 1)
@@ -154,12 +154,43 @@
       </div>
     </div>
 
-    <div class="details-card">
+    <div class="details-card" data-reveal="up" data-reveal-delay="80">
       <h2>About This Property</h2>
       <p class="details-description">{{ $property->description }}</p>
     </div>
 
-    <div class="details-card">
+    <div class="details-card" data-reveal="up" data-reveal-delay="110">
+      <h2>Property Specifications</h2>
+      <div class="details-specs-grid">
+        <div class="spec-box">
+          <span class="spec-box-label">Property Type</span>
+          <span class="spec-box-value">{{ $property->type }}</span>
+        </div>
+        <div class="spec-box">
+          <span class="spec-box-label">Built-up Area</span>
+          <span class="spec-box-value">{{ $property->area_sqft ? $property->area_sqft . ' sq.ft' : 'Standard' }}</span>
+        </div>
+        @if($property->type !== 'Shops')
+          <div class="spec-box">
+            <span class="spec-box-label">Bedrooms</span>
+            <span class="spec-box-value">{{ $property->bedrooms }} {{ $property->bedrooms === 1 ? 'Bedroom' : 'Bedrooms' }}</span>
+          </div>
+        @endif
+        <div class="spec-box">
+          <span class="spec-box-label">Bathrooms</span>
+          <span class="spec-box-value">{{ $property->bathrooms }} {{ $property->bathrooms === 1 ? 'Bathroom' : 'Bathrooms' }}</span>
+        </div>
+      </div>
+
+      @if($property->furnishing)
+        <div class="spec-box" style="margin-top:12px;">
+          <span class="spec-box-label">Furnishing Details</span>
+          <span class="spec-box-value" style="font-weight:600;font-size:0.92rem;">{{ $property->furnishing }}</span>
+        </div>
+      @endif
+    </div>
+
+    <div class="details-card" data-reveal="up" data-reveal-delay="140">
       <h2>Available Amenities</h2>
       <div class="amenities-grid">
         @forelse(($property->amenities ?? []) as $amenity)
@@ -174,7 +205,7 @@
     </div>
   </div>
 
-  <aside class="booking-sidebar-card">
+  <aside class="booking-sidebar-card" data-reveal="up" data-reveal-delay="100">
     <span class="availability-badge {{ $isAvailable ? 'badge-available' : 'badge-unavailable' }}" style="position:static;display:inline-block;margin-bottom:12px;">
       {{ $isAvailable ? 'Available for Immediate Move-in' : 'Currently Unavailable / Leased' }}
     </span>
@@ -190,33 +221,32 @@
       <div class="deposit-tag">Deposit: ₹{{ number_format($property->security_deposit, 0) }}</div>
     </div>
 
-    <div class="details-specs-grid">
-      <div class="spec-box">
-        <span class="spec-box-label">Property Type</span>
-        <span class="spec-box-value">{{ $property->type }}</span>
-      </div>
-      <div class="spec-box">
-        <span class="spec-box-label">Built-up Area</span>
-        <span class="spec-box-value">{{ $property->area_sqft ? $property->area_sqft . ' sq.ft' : 'Standard' }}</span>
-      </div>
-      @if($property->type !== 'Shops')
-        <div class="spec-box">
-          <span class="spec-box-label">Bedrooms</span>
-          <span class="spec-box-value">{{ $property->bedrooms }} {{ $property->bedrooms === 1 ? 'Bedroom' : 'Bedrooms' }}</span>
+    @php
+      $mapQuery = trim($property->address ?: ($property->name . ', ' . $property->location));
+      $mapsOpenUrl = 'https://www.google.com/maps/search/?api=1&query=' . urlencode($mapQuery);
+      $mapsEmbedUrl = 'https://maps.google.com/maps?q=' . urlencode($mapQuery) . '&t=&z=15&ie=UTF8&iwloc=&output=embed';
+    @endphp
+    <div class="sidebar-map-box">
+      <div class="sidebar-map-header">
+        <div>
+          <span class="sidebar-map-label">Neighborhood Map</span>
+          <div class="sidebar-map-loc">{{ $property->location }}</div>
         </div>
-      @endif
-      <div class="spec-box">
-        <span class="spec-box-label">Bathrooms</span>
-        <span class="spec-box-value">{{ $property->bathrooms }} {{ $property->bathrooms === 1 ? 'Bathroom' : 'Bathrooms' }}</span>
+        <a href="{{ $mapsOpenUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm btn-pill">
+          Open in Maps
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+        </a>
+      </div>
+      <div class="sidebar-map-frame">
+        <iframe
+          title="Map showing {{ $property->name }} in {{ $property->location }}"
+          src="{{ $mapsEmbedUrl }}"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+          allowfullscreen>
+        </iframe>
       </div>
     </div>
-
-    @if($property->furnishing)
-      <div class="spec-box" style="margin-bottom:22px;">
-        <span class="spec-box-label">Furnishing Details</span>
-        <span class="spec-box-value" style="font-weight:600;font-size:0.9rem;">{{ $property->furnishing }}</span>
-      </div>
-    @endif
 
     @if($isAvailable)
       @php

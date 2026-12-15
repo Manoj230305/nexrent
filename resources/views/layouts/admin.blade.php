@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>@yield('title', 'Dashboard — NexRent Admin Portal')</title>
-  <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}" />
-  <link rel="alternate icon" href="{{ asset('favicon.ico') }}" />
+  <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2" />
+  <link rel="alternate icon" href="{{ asset('favicon.ico') }}?v=2" />
   <link rel="stylesheet" href="{{ asset('admin/css/style.css') }}" />
   @stack('styles')
 </head>

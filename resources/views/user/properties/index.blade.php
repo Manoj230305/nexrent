@@ -53,9 +53,12 @@
 @section('content')
 <!-- Banner -->
 <section class="page-banner">
+  <img src="{{ asset('user/assets/images/hero-cityscape.jpg') }}" alt="" class="page-banner-bg" aria-hidden="true">
+  <div class="page-banner-scrim" aria-hidden="true"></div>
   <div class="container page-banner-content">
-    <h1>Our Properties</h1>
-    <p>Browse our complete portfolio of {{ $totalCount }} residential homes. Search by location, filter by rent and bedrooms, and book directly with no login required to explore.</p>
+    <span class="banner-eyebrow" data-reveal="fade">Multi-Owner Marketplace &middot; {{ $totalCount }} Verified Units</span>
+    <h1 data-reveal="up">Our Properties</h1>
+    <p data-reveal="up" data-reveal-delay="80">Browse our complete portfolio of {{ $totalCount }} approved residential and commercial rentals across cities. Search by locality, rent, and room configuration with zero brokerage.</p>
   </div>
 </section>
 
@@ -142,8 +145,8 @@
 
     @if($properties->isNotEmpty())
       <div id="properties-grid" class="properties-grid">
-        @foreach($properties as $property)
-          @include('user.partials.property-card', ['property' => $property])
+        @foreach($properties as $index => $property)
+          @include('user.partials.property-card', ['property' => $property, 'revealDelay' => ($index % 3) * 80])
         @endforeach
       </div>
       {{ $properties->links('partials.pagination') }}

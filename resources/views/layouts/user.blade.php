@@ -4,7 +4,7 @@
   $seoCanonical = trim($__env->yieldContent('canonical', url()->current()));
   $seoRobots = trim($__env->yieldContent('robots', 'index, follow, max-image-preview:large'));
   $seoOgType = trim($__env->yieldContent('og_type', 'website'));
-  $seoOgImage = trim($__env->yieldContent('og_image', asset('user/assets/images/hero-home.jpg')));
+  $seoOgImage = trim($__env->yieldContent('og_image', asset('user/assets/images/hero-cityscape.jpg')));
   $seoOgImageAlt = trim($__env->yieldContent('og_image_alt', 'NexRent — Direct-Owner Rental Properties'));
 @endphp
 <!DOCTYPE html>
@@ -15,10 +15,10 @@
   <title>{{ $seoTitle }}</title>
   <meta name="description" content="{{ $seoDescription }}">
   <meta name="robots" content="{{ $seoRobots }}">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#13233b">
   <link rel="canonical" href="{{ $seoCanonical }}">
-  <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-  <link rel="alternate icon" href="{{ asset('favicon.ico') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
+  <link rel="alternate icon" href="{{ asset('favicon.ico') }}?v=2">
 
   <meta property="og:site_name" content="NexRent">
   <meta property="og:locale" content="en_IN">
@@ -36,7 +36,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ asset('user/css/style.css') }}">
   @stack('styles')
   <link rel="stylesheet" href="{{ asset('user/css/responsive.css') }}">
@@ -51,7 +51,7 @@
             <path d="M7.5 13.5L16 6.5L24.5 13.5V25C24.5 25.5523 24.0523 26 23.5 26H8.5C7.94772 26 7.5 25.5523 7.5 25V13.5Z" fill="rgba(255,255,255,0.14)"/>
             <path d="M5.5 14L16 5.5L26.5 14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
             <path d="M10.5 24.5V15.5L21.5 24.5V15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="16" cy="11.2" r="1.6" fill="#6ee7b7"/>
+            <circle cx="16" cy="11.2" r="1.6" fill="#e8ddd0"/>
           </svg>
         </span>
         <span class="brand-name">Nex<span>Rent</span></span>
@@ -60,8 +60,9 @@
       <nav class="nav-links" aria-label="Primary Navigation">
         <a href="{{ route('home') }}" class="nav-link {{ ($activePage ?? '') === 'home' ? 'active' : '' }}">Home</a>
         <a href="{{ route('properties.index') }}" class="nav-link {{ ($activePage ?? '') === 'properties' ? 'active' : '' }}">Properties</a>
-        <a href="{{ route('home') }}#about" class="nav-link">About Us</a>
-        <a href="{{ route('home') }}#contact" class="nav-link">Contact Us</a>
+        <a href="{{ route('home') }}#about" class="nav-link">About</a>
+        <a href="{{ route('home') }}#how-it-works" class="nav-link">How It Works</a>
+        <a href="{{ route('home') }}#contact" class="nav-link">Contact</a>
       </nav>
 
       <div class="nav-actions">
@@ -78,15 +79,16 @@
             </div>
             <form method="POST" action="{{ route('logout') }}" style="display:inline;">
               @csrf
-              <button type="submit" class="btn btn-outline btn-sm">Logout</button>
+              <button type="submit" class="btn btn-outline btn-sm btn-pill">Logout</button>
             </form>
           @elseif(auth()->user()->isOwner())
-            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline btn-sm">Owner Portal</a>
+            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline btn-sm btn-pill">Owner Portal</a>
           @elseif(auth()->user()->isSuperAdmin())
-            <a href="{{ route('super-admin.dashboard') }}" class="btn btn-outline btn-sm">Super Admin</a>
+            <a href="{{ route('super-admin.dashboard') }}" class="btn btn-outline btn-sm btn-pill">Super Admin</a>
           @endif
         @else
-          <a href="{{ route('login') }}" class="btn btn-primary btn-sm">Login</a>
+          <a href="{{ route('properties.index') }}" class="btn btn-ghost btn-sm nav-browse-link">Explore</a>
+          <a href="{{ route('login') }}" class="btn btn-primary btn-sm btn-pill">Login</a>
         @endauth
       </div>
 
@@ -116,42 +118,62 @@
       <div class="footer-grid">
         <div class="footer-brand">
           <a href="{{ route('home') }}" class="brand-logo">
-            <span class="brand-icon" aria-hidden="true">
+            <span class="brand-icon footer-brand-icon" aria-hidden="true">
               <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M7.5 13.5L16 6.5L24.5 13.5V25C24.5 25.5523 24.0523 26 23.5 26H8.5C7.94772 26 7.5 25.5523 7.5 25V13.5Z" fill="rgba(255,255,255,0.14)"/>
+                <path d="M7.5 13.5L16 6.5L24.5 13.5V25C24.5 25.5523 24.0523 26 23.5 26H8.5C7.94772 26 7.5 25.5523 7.5 25V13.5Z" fill="rgba(255,255,255,0.12)"/>
                 <path d="M5.5 14L16 5.5L26.5 14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
                 <path d="M10.5 24.5V15.5L21.5 24.5V15.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="16" cy="11.2" r="1.6" fill="#6ee7b7"/>
+                <circle cx="16" cy="11.2" r="1.6" fill="#e8ddd0"/>
               </svg>
             </span>
             <span class="brand-name">Nex<span>Rent</span></span>
           </a>
-          <p>Direct owner-managed residential &amp; commercial rentals across cities. Clean agreements, zero brokerage, and verified owners.</p>
+          <p>Considered spaces. Simpler renting.<br>Verified direct-owner homes with zero brokerage.</p>
         </div>
 
         <div>
-          <h3 class="footer-heading">Quick Links</h3>
+          <h3 class="footer-heading">Find your place</h3>
           <ul class="footer-links">
-            <li><a href="{{ route('home') }}">Home</a></li>
-            <li><a href="{{ route('properties.index') }}">Browse Properties</a></li>
-            <li><a href="{{ route('admin.register') }}">List Your Property</a></li>
-            <li><a href="{{ route('admin.login') }}">Owner Login</a></li>
+            <li><a href="{{ route('properties.index') }}">Explore all homes</a></li>
+            <li><a href="{{ route('properties.index', ['type' => 'Apartment']) }}">Apartments &amp; suites</a></li>
+            <li><a href="{{ route('properties.index', ['type' => 'Villa']) }}">Villas &amp; residences</a></li>
+            <li><a href="{{ route('properties.index', ['type' => 'Shops']) }}">Commercial spaces</a></li>
           </ul>
         </div>
 
         <div>
-          <h3 class="footer-heading">Contact Details</h3>
+          <h3 class="footer-heading">Around NexRent</h3>
           <ul class="footer-links">
-            <li><span>{{ $ownerInfo['name'] }}</span></li>
+            <li><a href="{{ route('home') }}#about">About our platform</a></li>
+            <li><a href="{{ route('home') }}#how-it-works">How booking works</a></li>
+            <li><a href="{{ route('admin.register') }}">Partner as property owner</a></li>
+            <li><a href="{{ route('admin.login') }}">Owner admin login</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="footer-heading">Let&rsquo;s talk</h3>
+          <ul class="footer-links">
+            <li><span>Owner Desk &middot; {{ $ownerInfo['name'] }}</span></li>
             <li><a href="tel:{{ preg_replace('/\s+/', '', $ownerInfo['mobile']) }}">{{ $ownerInfo['mobile'] }}</a></li>
             <li><a href="mailto:{{ $ownerInfo['email'] }}">{{ $ownerInfo['email'] }}</a></li>
+            <li><a href="{{ route('home') }}#contact">Contact &amp; support &nearr;</a></li>
           </ul>
         </div>
       </div>
 
+      <!-- Editorial Oversized Display Wordmark (Matching Architectural Footer Reference) -->
+      <div class="footer-wordmark-wrap" aria-hidden="true">
+        <div class="footer-wordmark">nexrent<span>.</span></div>
+      </div>
+
       <div class="footer-bottom">
-        <span>&copy; {{ date('Y') }} NexRent. All rights reserved.</span>
-        <span class="footer-rights">Rights @ <a href="https://nexgendev.in" target="_blank" rel="noopener noreferrer">nexgendev.in</a></span>
+        <span>&copy; {{ date('Y') }} NexRent. Multi-Owner Rental Marketplace.</span>
+        <div class="footer-bottom-links">
+          <a href="{{ route('properties.index') }}">Listings</a>
+          <a href="{{ route('admin.login') }}">Owner Portal</a>
+          <span class="footer-rights">Rights @ <a href="https://nexgendev.in" target="_blank" rel="noopener noreferrer">nexgendev.in</a></span>
+        </div>
       </div>
     </div>
   </footer>
