@@ -12,6 +12,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Database\Seeders\RentNestSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -396,5 +397,117 @@ class MultiOwnerPlatformTest extends TestCase
         $this->actingAs($superAdmin)->patch("/super-admin/customers/{$customer->id}/toggle-status")->assertRedirect();
         $this->assertFalse($customer->fresh()->is_active);
         $this->actingAs($customer->fresh())->get('/booking')->assertRedirect('/login');
+    }
+
+    public function test_deleting_property_with_active_tenant_and_tenancy_respects_mysql_restrict_fk(): void
+    {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $database = DB::getDatabaseName();
+            $rules = DB::select(
+                "SELECT TABLE_NAME, CONSTRAINT_NAME, DELETE_RULE
+                 FROM information_schema.REFERENTIAL_CONSTRAINTS
+                 WHERE CONSTRAINT_SCHEMA = ?
+                   AND TABLE_NAME IN ('tenants', 'tenancies')
+                   AND CONSTRAINT_NAME IN ('tenants_property_id_foreign', 'tenancies_property_id_foreign')",
+                [$database]
+            );
+
+            $this->assertCount(2, $rules);
+            foreach ($rules as $rule) {
+                $this->assertSame('RESTRICT', strtoupper((string) $rule->DELETE_RULE));
+            }
+        }
+
+        $owner = $this->createApprovedOwner('Owner FK', 'FK Estates', 'ownerfk@example.test', 'Madurai');
+        $property = $this->createPropertyForOwner($owner, [
+            'name' => 'FK Protected Flat',
+            'location' => 'KK Nagar, Madurai',
+        ]);
+
+        $this->actingAs($owner)->post('/admin/tenants', [
+            'name' => 'Karthik R',
+            'email' => 'karthik@example.test',
+            'mobile' => '9876543299',
+            'property_id' => $property->id,
+            'monthly_rent' => 15000,
+            'security_deposit' => 30000,
+            'start_date' => now()->toDateString(),
+        ])->assertRedirect('/admin/tenants');
+
+        $tenant = Tenant::where('email', 'karthik@example.test')->firstOrFail();
+        $tenancy = Tenancy::where('tenant_id', $tenant->id)->firstOrFail();
+        $this->assertSame($property->id, $tenant->property_id);
+        $this->assertSame($property->id, $tenancy->property_id);
+
+        $this->actingAs($owner)->delete("/admin/properties/{$property->id}")->assertRedirect('/admin/properties');
+
+        $this->assertDatabaseMissing('properties', ['id' => $property->id]);
+        $this->assertNull($tenant->fresh()->property_id);
+        $this->assertSame('Vacated', $tenant->fresh()->status);
+        $this->assertNull($tenancy->fresh()->property_id);
+        $this->assertSame('Vacated', $tenancy->fresh()->status);
+    }
+
+    public function test_owner_admin_settings_business_profile_and_password_updates(): void
+    {
+        $owner = $this->createApprovedOwner('Arjun V', 'Arjun Estates', 'arjun@example.test', 'Madurai');
+        $property = $this->createPropertyForOwner($owner, [
+            'name' => 'Arjun Skyline Villa',
+            'location' => 'Anna Nagar, Madurai',
+        ]);
+
+        $this->actingAs($owner)->get('/admin/settings')
+            ->assertOk()
+            ->assertSee('Portfolio &amp; Public Business Settings', false)
+            ->assertSee('Owner Profile')
+            ->assertSee('Change Password');
+
+        // 1. Update public business settings independently
+        $this->actingAs($owner)->put('/admin/settings/business', [
+            'business_name' => 'Skyline Signature Homes',
+            'public_email' => 'desk@skylinehomes.test',
+            'contact_number' => '9876501234',
+            'city' => 'Coimbatore',
+            'address' => '14 Race Course Road, Coimbatore',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $profile = $owner->fresh()->ownerProfile;
+        $this->assertSame('Skyline Signature Homes', $profile->business_name);
+        $this->assertSame('desk@skylinehomes.test', $profile->public_email);
+        $this->assertSame('9876501234', $profile->contact_number);
+        $this->assertSame('Coimbatore', $profile->city);
+        $this->assertSame('14 Race Course Road, Coimbatore', $profile->address);
+
+        // Public User Portal shows updated business identity, not login email
+        $this->flushSession();
+        auth()->logout();
+        $this->get($property->public_url)
+            ->assertOk()
+            ->assertSee('Skyline Signature Homes')
+            ->assertSee('desk@skylinehomes.test')
+            ->assertDontSee('arjun@example.test');
+
+        // 2. Update personal profile without clobbering dedicated business contact_number
+        $this->actingAs($owner)->put('/admin/settings/profile', [
+            'name' => 'Arjun Verma',
+            'email' => 'arjun.verma@example.test',
+            'mobile' => '9876599999',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $owner = $owner->fresh('ownerProfile');
+        $this->assertSame('Arjun Verma', $owner->name);
+        $this->assertSame('arjun.verma@example.test', $owner->email);
+        $this->assertSame('9876599999', $owner->mobile);
+        $this->assertSame('9876501234', $owner->ownerProfile->contact_number);
+        $this->assertSame('Arjun Verma', $owner->ownerProfile->owner_name);
+
+        // 3. Update owner password securely
+        $this->actingAs($owner)->put('/admin/settings/password', [
+            'current_password' => 'Password123',
+            'password' => 'NewSecret99',
+            'password_confirmation' => 'NewSecret99',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertTrue(Hash::check('NewSecret99', $owner->fresh()->password));
     }
 }

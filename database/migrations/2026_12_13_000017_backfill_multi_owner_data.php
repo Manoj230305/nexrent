@@ -14,7 +14,7 @@ return new class extends Migration
         $defaults = [
             ['key' => 'platform_name', 'value' => 'NexRent', 'type' => 'string'],
             ['key' => 'support_email', 'value' => config('app.contact.email', 'chiwakumar1972@gmail.com'), 'type' => 'string'],
-            ['key' => 'support_phone', 'value' => config('app.contact.mobile') ?: '+91 9842392135', 'type' => 'string'],
+            ['key' => 'support_phone', 'value' => config('app.contact.mobile') ?: '+91 9842694134', 'type' => 'string'],
             ['key' => 'require_owner_approval', 'value' => '1', 'type' => 'boolean'],
             ['key' => 'require_listing_approval', 'value' => '1', 'type' => 'boolean'],
         ];
@@ -39,7 +39,7 @@ return new class extends Migration
             $ownerId = DB::table('users')->insertGetId([
                 'name' => config('app.contact.name') ?: 'Shivakumar T K',
                 'email' => 'admin@nex.com',
-                'mobile' => '9842392135',
+                'mobile' => '9842694134',
                 'role' => 'owner',
                 'is_active' => true,
                 'password' => Hash::make('nex123'),
@@ -57,7 +57,7 @@ return new class extends Migration
                     'user_id' => $ownerUser->id,
                     'business_name' => $ownerUser->name . ' Rentals',
                     'owner_name' => $ownerUser->name,
-                    'contact_number' => $ownerUser->mobile ?: '9842392135',
+                    'contact_number' => $ownerUser->mobile ?: '9842694134',
                     'public_email' => config('app.contact.email') ?: $ownerUser->email,
                     'account_status' => 'active',
                     'approval_status' => 'approved',

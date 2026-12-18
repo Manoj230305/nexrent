@@ -20,7 +20,7 @@ class SettingsController extends Controller
             'settings' => [
                 'platform_name' => PlatformSetting::getValue('platform_name', 'NexRent'),
                 'support_email' => PlatformSetting::getValue('support_email', config('app.contact.email', 'chiwakumar1972@gmail.com')),
-                'support_phone' => PlatformSetting::getValue('support_phone', '+91 9842392135'),
+                'support_phone' => PlatformSetting::getValue('support_phone', '+91 9842694134'),
                 'require_owner_approval' => PlatformSetting::requireOwnerApproval(),
                 'require_listing_approval' => PlatformSetting::requireListingApproval(),
             ],

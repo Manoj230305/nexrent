@@ -24,6 +24,44 @@ class SettingsController extends Controller
         ]);
     }
 
+    public function updateBusiness(Request $request): RedirectResponse
+    {
+        $owner = Auth::user();
+
+        if ($owner->owner_id !== null) {
+            abort(403, 'Only the primary owner can update portfolio business settings.');
+        }
+
+        $data = $request->validate([
+            'business_name' => ['required', 'string', 'min:2', 'max:255'],
+            'public_email' => ['nullable', 'email', 'max:255'],
+            'contact_number' => ['required', 'string', 'regex:/^(\+?91[\s\-]?)?[6-9]\d{9}$|^\d{10}$/'],
+            'city' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:500'],
+        ], [
+            'contact_number.regex' => 'Enter a valid 10-digit public inquiry phone number.',
+        ]);
+
+        DB::transaction(function () use ($owner, $data) {
+            $cleanPhone = preg_replace('/\s+/', '', $data['contact_number']);
+
+            OwnerProfile::updateOrCreate(
+                ['user_id' => $owner->id],
+                [
+                    'business_name' => trim($data['business_name']),
+                    'owner_name' => $owner->name,
+                    'contact_number' => $cleanPhone,
+                    'public_email' => ! empty($data['public_email']) ? strtolower(trim($data['public_email'])) : null,
+                    'city' => isset($data['city']) && trim($data['city']) !== '' ? trim($data['city']) : null,
+                    'address' => isset($data['address']) && trim($data['address']) !== '' ? trim($data['address']) : null,
+                ]
+            );
+            $owner->unsetRelation('ownerProfile');
+        });
+
+        return back()->with('success', 'Business & public contact settings updated.');
+    }
+
     public function updateProfile(Request $request): RedirectResponse
     {
         $owner = Auth::user();
@@ -49,18 +87,19 @@ class SettingsController extends Controller
             ]);
 
             if ($owner->owner_id === null) {
-                $existing = $owner->ownerProfile;
+                $existing = OwnerProfile::where('user_id', $owner->id)->first();
                 OwnerProfile::updateOrCreate(
                     ['user_id' => $owner->id],
                     [
                         'business_name' => ! empty($data['business_name']) ? trim($data['business_name']) : ($existing?->business_name ?: trim($data['name']) . ' Rentals'),
                         'owner_name' => trim($data['name']),
-                        'contact_number' => $cleanMobile,
+                        'contact_number' => $existing?->contact_number ?: $cleanMobile,
                         'public_email' => ! empty($data['public_email']) ? strtolower(trim($data['public_email'])) : $existing?->public_email,
                         'city' => array_key_exists('city', $data) ? trim((string) $data['city']) : $existing?->city,
                         'address' => array_key_exists('address', $data) ? trim((string) $data['address']) : $existing?->address,
                     ]
                 );
+                $owner->unsetRelation('ownerProfile');
             }
         });
 

@@ -101,6 +101,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/reports/export', [AdminReportController::class, 'exportCsv'])->name('reports.export');
 
         Route::get('/settings', [AdminSettingsController::class, 'index'])->name('settings.index');
+        Route::put('/settings/business', [AdminSettingsController::class, 'updateBusiness'])->name('settings.business');
         Route::put('/settings/profile', [AdminSettingsController::class, 'updateProfile'])->name('settings.profile');
         Route::put('/settings/password', [AdminSettingsController::class, 'updatePassword'])->name('settings.password');
     });

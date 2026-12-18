@@ -107,7 +107,7 @@ class RentNestIntegrationTest extends TestCase
         $response = $this->get('/');
         $response->assertOk()
             ->assertSee('Featured Rental Properties')
-            ->assertSee('+91 9842392135')
+            ->assertSee('+91 9842694134')
             ->assertSee('chiwakumar1972@gmail.com')
             ->assertDontSee($this->owner()->email)
             ->assertSee('<meta name="description"', false)

@@ -53,7 +53,7 @@
           el.classList.add('is-revealed');
           revealObserver.unobserve(el);
         });
-      }, { threshold: 0.08, rootMargin: '0px 0px -32px 0px' });
+      }, { threshold: 0.04, rootMargin: '0px 0px -8px 0px' });
     }
 
     targets.forEach(function (el) {
@@ -80,9 +80,10 @@
       if (header) {
         header.classList.toggle('is-scrolled', y > 18);
       }
-      if (heroBg && !reduced && y < 860) {
-        const offset = Math.min(48, y * 0.08);
-        heroBg.style.transform = 'scale(1.04) translate3d(0, ' + offset.toFixed(1) + 'px, 0)';
+      if (heroBg && !reduced && y < 960) {
+        const offset = Math.min(54, y * 0.08);
+        const scale = (1.03 + Math.min(0.06, y * 0.00012)).toFixed(4);
+        heroBg.style.transform = 'scale(' + scale + ') translate3d(0, ' + offset.toFixed(1) + 'px, 0)';
       }
       ticking = false;
     }
@@ -342,6 +343,28 @@
     });
   }
 
+  function initFaqAccordion() {
+    const items = document.querySelectorAll('.faq-item');
+    if (!items.length) return;
+
+    items.forEach(function (item) {
+      const btn = item.querySelector('.faq-trigger');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        const willOpen = !item.classList.contains('is-open');
+        items.forEach(function (other) {
+          other.classList.remove('is-open');
+          const otherBtn = other.querySelector('.faq-trigger');
+          if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
+        });
+        if (willOpen) {
+          item.classList.add('is-open');
+          btn.setAttribute('aria-expanded', 'true');
+        }
+      });
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     document.documentElement.classList.add('has-reveal');
     initMobileNav();
@@ -349,6 +372,7 @@
     initCustomSelects();
     initLivePropertySearch();
     initAutoDismissToasts();
+    initFaqAccordion();
     initScrollEffects();
     revealElements(document);
   });

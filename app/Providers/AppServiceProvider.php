@@ -44,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer(['layouts.user', 'user.*'], function ($view) {
             $platformName = PlatformSetting::getValue('platform_name', 'NexRent');
             $supportEmail = PlatformSetting::getValue('support_email', config('app.contact.email', 'chiwakumar1972@gmail.com'));
-            $rawMobile = trim((string) (PlatformSetting::getValue('support_phone') ?: config('app.contact.mobile') ?: '9842392135'));
+            $rawMobile = trim((string) (PlatformSetting::getValue('support_phone') ?: config('app.contact.mobile') ?: '9842694134'));
 
             if ($rawMobile !== '' && ! str_starts_with($rawMobile, '+')) {
                 $digits = preg_replace('/\D+/', '', $rawMobile);

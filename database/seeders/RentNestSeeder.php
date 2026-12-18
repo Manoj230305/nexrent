@@ -17,7 +17,7 @@ class RentNestSeeder extends Seeder
             ['email' => 'superadmin@nex.com'],
             [
                 'name' => 'NexGenDev Super Admin',
-                'mobile' => '9842392135',
+                'mobile' => '9842694134',
                 'role' => 'super_admin',
                 'is_active' => true,
                 'password' => Hash::make('rent123'),
@@ -29,7 +29,7 @@ class RentNestSeeder extends Seeder
             ['email' => 'admin@nex.com'],
             [
                 'name' => 'Shivakumar T K',
-                'mobile' => '9842392135',
+                'mobile' => '9842694134',
                 'role' => 'owner',
                 'is_active' => true,
                 'password' => Hash::make('nex123'),
@@ -41,7 +41,7 @@ class RentNestSeeder extends Seeder
             [
                 'business_name' => 'Shivakumar Rentals',
                 'owner_name' => 'Shivakumar T K',
-                'contact_number' => '9842392135',
+                'contact_number' => '9842694134',
                 'public_email' => config('app.contact.email', 'chiwakumar1972@gmail.com'),
                 'city' => 'Madurai',
                 'account_status' => 'active',
@@ -54,7 +54,7 @@ class RentNestSeeder extends Seeder
         $defaults = [
             ['platform_name', 'NexRent', 'string'],
             ['support_email', config('app.contact.email', 'chiwakumar1972@gmail.com'), 'string'],
-            ['support_phone', '+91 9842392135', 'string'],
+            ['support_phone', '+91 9842694134', 'string'],
             ['require_owner_approval', '1', 'boolean'],
             ['require_listing_approval', '1', 'boolean'],
         ];

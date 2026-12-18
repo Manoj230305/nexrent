@@ -32,7 +32,7 @@ class DemoDataSeeder extends Seeder
             [
                 'business_name' => 'Shivakumar Rentals',
                 'owner_name' => 'Shivakumar T K',
-                'contact_number' => '9842392135',
+                'contact_number' => '9842694134',
                 'public_email' => 'chiwakumar1972@gmail.com',
                 'city' => 'Madurai',
                 'address' => 'Krishnapuram Colony, Madurai 625014',

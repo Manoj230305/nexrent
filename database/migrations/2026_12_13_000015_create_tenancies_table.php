@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('tenancies', function (Blueprint $table) {
             $table->id();
             $table->foreignId('owner_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignId('property_id')->nullable()->constrained('properties')->nullOnDelete();
+            $table->foreignId('property_id')->nullable()->constrained('properties')->restrictOnDelete();
             $table->foreignId('tenant_id')->constrained('tenants')->cascadeOnDelete();
             $table->foreignId('booking_request_id')->nullable()->constrained('booking_requests')->nullOnDelete();
             $table->decimal('monthly_rent', 10, 2);
